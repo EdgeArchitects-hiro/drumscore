@@ -205,13 +205,13 @@ function warp(src,P,ctx,W,H){const[a,b,c,d,e,f,g,h]=sq2q(P);const out=ctx.create
 const srcC={key:null};
 async function srcOf(p){const k=p.id+':'+p.v;if(srcC.key===k)return srcC;const img=await loadImg(await pageURL(p));const c=document.createElement('canvas');c.width=p.w;c.height=p.h;const x=c.getContext('2d');x.drawImage(img,0,0);Object.assign(srcC,{key:k,img,ctx:x,data:null});return srcC}
 /* clean engraving for simple bars: rest / same-as-previous / slashes / empty */
-const GEN=[['','写真のまま'],['simile','前の小節と同じ（%）'],['simile2','2小節同じ'],['slash','スラッシュ'],['rest','休み（小節ごと）'],['mrest','休み（まとめて）'],['empty','空の五線']];
+const GEN=[['','写真のまま'],['simile','前の小節と同じ（%）'],['simile2','2小節同じ'],['simile4','4小節同じ'],['slash','スラッシュ'],['rest','休み（小節ごと）'],['mrest','休み（まとめて）'],['empty','空の五線']];
 function drawGen(x,X,Y,W,H,g,n){const gap=H*.09,y0=Y+H*.34,mid=y0+2*gap,x0=X+W*.01,x1=X+W*.99,lw=Math.max(1.5,gap*.08);
  x.save();x.fillStyle='#fff';x.fillRect(X,Y,W,H);x.strokeStyle='#000';x.fillStyle='#000';x.lineCap='butt';
  x.lineWidth=lw;for(let i=0;i<5;i++){x.beginPath();x.moveTo(x0,y0+i*gap);x.lineTo(x1,y0+i*gap);x.stroke()}
  const bar=xx=>{x.lineWidth=lw*1.3;x.beginPath();x.moveTo(xx,y0);x.lineTo(xx,y0+4*gap);x.stroke()};
  bar(x0);x.fillRect(x0+gap*.9,y0+gap,gap*.32,gap*2);x.fillRect(x0+gap*1.6,y0+gap,gap*.32,gap*2);
- const xs=x0+gap*3,mr=g.k==='mrest',nb=mr?1:n,bw=(x1-xs)/nb;for(let k=1;k<=nb;k++)bar(k===nb?x1:xs+k*bw);
+ const grp=g.k==='simile2'?2:g.k==='simile4'?4:0;const xs=x0+gap*3,mr=g.k==='mrest',nb=mr?1:n,bw=(x1-xs)/nb;for(let k=1;k<=nb;k++)bar(k===nb?x1:xs+k*bw);
  const simile=(cx,two)=>{x.lineWidth=gap*.45;x.lineCap='butt';const d=two?gap*.55:0;for(const o of two?[-d,d]:[0]){x.beginPath();x.moveTo(cx+o-gap*.85,mid+gap);x.lineTo(cx+o+gap*.85,mid-gap);x.stroke()}
   const dx=gap*(.95+(two?.55:0));x.beginPath();x.arc(cx-dx,mid-gap*.55,gap*.22,0,7);x.arc(cx+dx,mid+gap*.55,gap*.22,0,7);x.fill()};
  const font=sz=>`700 ${sz}px -apple-system,"Hiragino Sans",sans-serif`;x.textAlign='center';
@@ -219,11 +219,9 @@ function drawGen(x,X,Y,W,H,g,n){const gap=H*.09,y0=Y+H*.34,mid=y0+2*gap,x0=X+W*.
   if(g.k==='simile')simile(cx);
   else if(g.k==='slash'){x.lineWidth=gap*.42;for(let i=0;i<4;i++){const sx=bx+bw*(i+.5)/4;x.beginPath();x.moveTo(sx-gap*.42,mid+gap*.55);x.lineTo(sx+gap*.42,mid-gap*.55);x.stroke()}}
   else if(g.k==='rest')x.fillRect(cx-gap*.6,y0+gap,gap*1.2,gap*.5);
-  else if(g.k==='simile2'&&k%2===1)simile(bx,true);
-  if(g.num&&!mr&&g.k!=='simile2'){x.font=font(gap*1.1);x.fillText(String(k+1),cx,y0-gap*.55)}}
- if(g.k==='simile2'&&n%2===1)simile(xs+(nb-.5)*bw);
+  if(g.num&&!mr&&!grp){x.font=font(gap*1.1);x.fillText(String(k+1),cx,y0-gap*.55)}}
+ if(grp){const full=Math.floor(n/grp)*grp;x.font=font(gap*1.3);for(let j=0;j<full;j+=grp){const cx=xs+(j+grp/2)*bw;simile(cx,true);if(grp===4||g.num)x.fillText(String(grp),cx,y0-gap*.55)}for(let k=full;k<n;k++)simile(xs+(k+.5)*bw)}
  if(mr){const a=xs+bw*.15,b=xs+bw*.85;x.fillRect(a,mid-gap*.45,b-a,gap*.9);x.fillRect(a,y0+gap,lw*2,gap*2);x.fillRect(b-lw*2,y0+gap,lw*2,gap*2);x.font=font(gap*2);x.fillText(String(n),(a+b)/2,y0-gap*.5)}
- if(g.k==='simile2'&&g.num){x.font=font(gap*1.1);for(let k=1;k<nb;k+=2)x.fillText('2',xs+k*bw,y0-gap*.55)}
  x.restore()}
 const clipCache=new Map();let queue=Promise.resolve();
 function clipKey(cl){const p=pageById(cl.pageId);return cl.pageId+':'+(p&&p.v)+':'+(song().showExtra?1:0)+':'+JSON.stringify(cl.parts.map(x=>x.q))+JSON.stringify(cl.gen||0)}
