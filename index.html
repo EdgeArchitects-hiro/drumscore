@@ -33,7 +33,7 @@ header button.pri{background:var(--acc)}
 input[type=text],input[type=number]{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;color:var(--fg);-webkit-user-select:text;user-select:text}
 .main{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px calc(var(--sr) + 12px) 24px calc(var(--sl) + 12px)}
 .bar{flex:none;display:flex;gap:8px;padding:8px calc(var(--sr) + 10px) calc(var(--sb) + 8px) calc(var(--sl) + 10px);background:#fff;border-top:1px solid var(--line);overflow-x:auto}
-.bar button{flex:1 0 auto}
+.bar button{flex:1 0 auto;padding:0 10px}
 .bar.palette{padding-bottom:8px;align-items:center}
 .bar.palette button{flex:0 0 auto}
 .tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);flex:none}
@@ -58,13 +58,10 @@ small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .pcard{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pcard img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#ddd}
-.pbar{display:flex;align-items:center;gap:4px;padding:4px}
-.pbar button{min-width:40px;padding:0 8px}
-.pbar{flex-wrap:wrap}
-.pbar .cnt{flex-basis:100%;order:-1;font-size:13px;color:var(--mut);padding:2px 6px 0}
-.pbar .handle{margin-right:auto;min-width:30px}
-.pbar button{padding:0 6px;min-width:38px}
-.pbar button{white-space:nowrap}
+.pinfo{font-size:13px;color:var(--mut);padding:4px 8px 0}
+.pbar{display:flex;align-items:center;gap:3px;padding:4px;flex-wrap:nowrap}
+.pbar .handle{margin-right:auto;min-width:26px}
+.pbar button{white-space:nowrap;flex:none;font-size:14px;padding:0 6px;min-width:36px;min-height:40px}
 .handle{touch-action:none;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:44px;font-size:22px;color:var(--mut);cursor:grab}
 .dragging{opacity:.55;outline:2px dashed var(--acc)}
 .cprev{display:block;width:100%;height:auto;background:#eee;border-radius:6px}
@@ -237,8 +234,8 @@ function vSong(){const s=song();
  ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():vOrder()}`}
 
 function vPages(){const s=song();
- return `<div class=main>${s.pages.length?`<div class=grid id=sortpages>${s.pages.map((p,i)=>`<div class="pcard sitem"><img data-page=${p.id} data-act=pageEdit data-id=${p.id} alt=""><div class=pbar><span class=handle>≡</span><span class=cnt>${i+1}　${s.clips.filter(c=>c.pageId===p.id).length}枠${p.scan?'・補正済':''}</span><button data-act=pageScan data-id=${p.id}>補正</button><button data-act=pageRot data-id=${p.id}>⟳</button><button data-act=pageDel data-id=${p.id} class=danger>✕</button></div></div>`).join('')}</div><p class=hint>写真をタップして切り抜き。「補正」で平面に直す・白黒化。≡ で並べ替え、⟳ で右に90°回転。</p>`:'<p class=empty>バンドスコアの写真を追加してください。<br>複数枚まとめて選べます。</p>'}</div>
- <div class=bar><button class=pri data-act=addLib>写真を選ぶ</button><button data-act=addCam>カメラで撮る</button>${s.pages.length?'<button data-act=bwAll>全ページ白黒</button>':''}</div>`}
+ return `<div class=main>${s.pages.length?`<div class=grid id=sortpages>${s.pages.map((p,i)=>`<div class="pcard sitem"><img data-page=${p.id} data-act=pageEdit data-id=${p.id} alt=""><div class=pinfo>${i+1}　${s.clips.filter(c=>c.pageId===p.id).length}枠${p.scan?'・補正済':''}</div><div class=pbar><span class=handle>≡</span><button data-act=pageScan data-id=${p.id}>補正</button><button data-act=pageRot data-id=${p.id}>⟳</button><button data-act=pageDel data-id=${p.id} class=danger>✕</button></div></div>`).join('')}</div><p class=hint>写真をタップして切り抜き。「補正」で平面に直す・白黒化。≡ で並べ替え、⟳ で右に90°回転。</p>`:'<p class=empty>バンドスコアの写真を追加してください。<br>複数枚まとめて選べます。</p>'}</div>
+ <div class=bar><button class=pri data-act=addLib>写真を選ぶ</button><button data-act=addCam>カメラで撮る</button>${s.pages.length?'<button data-act=bwAll>全部白黒</button>':''}</div>`}
 
 function vClips(){const s=song();
  return `<div class=main>${s.clips.length?`<ul class=list>${clipsSorted().map(c=>`<li class="row col"><img class=cprev data-clip=${c.id} alt=""><div class=rowb><b class=grow>${esc(c.name)}<small>${c.bars}小節${c.parts.length>1?`・追加の段${c.parts.length-1}`:''}</small></b><button data-act=clipEdit data-id=${c.id}>編集</button><button class=pri data-act=clipAdd data-id=${c.id}>＋演奏順</button></div></li>`).join('')}</ul>`:'<p class=empty>まだ切り抜きがありません。<br>「ページ」タブで写真をタップし、ドラムの段を指でなぞって囲んでください。</p>'}</div>`}
@@ -435,7 +432,7 @@ function tick(ts){if(!P.run)return;const dt=P.last?Math.min(.1,(ts-P.last)/1000)
  if(!P.touching){sc.scrollTop=Math.round(posOf(P.b))}P.set=sc.scrollTop;showInfo();P.raf=requestAnimationFrame(tick)}
 function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
 function stopPlay(silent){P.run=false;cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
-const setH=()=>document.documentElement.style.setProperty('--h',Math.max(innerHeight,document.documentElement.clientHeight)+'px');setH();setTimeout(setH,300);
+const setH=()=>{const land=innerWidth>innerHeight;const sh=navigator.standalone?(land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height)):0;document.documentElement.style.setProperty('--h',Math.max(innerHeight,document.documentElement.clientHeight,sh)+'px')};setH();setTimeout(setH,300);
 addEventListener('orientationchange',()=>setTimeout(setH,300));
 addEventListener('resize',()=>{setH();if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
 
