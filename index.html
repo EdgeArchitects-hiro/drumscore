@@ -53,12 +53,18 @@ small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 .empty,.hint{color:var(--mut);text-align:center;padding:16px;font-size:14px}
 .foot{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
 .warn{background:#fff3bf;border:1px solid #e9c046;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+#scv{display:block;width:100%;height:100%;touch-action:none}
+input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 .pcard{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pcard img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#ddd}
 .pbar{display:flex;align-items:center;gap:4px;padding:4px}
 .pbar button{min-width:40px;padding:0 8px}
-.pbar .cnt{flex:1;font-size:13px;color:var(--mut)}
+.pbar{flex-wrap:wrap}
+.pbar .cnt{flex-basis:100%;order:-1;font-size:13px;color:var(--mut);padding:2px 6px 0}
+.pbar .handle{margin-right:auto;min-width:30px}
+.pbar button{padding:0 6px;min-width:38px}
+.pbar button{white-space:nowrap}
 .handle{touch-action:none;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:44px;font-size:22px;color:var(--mut);cursor:grab}
 .dragging{opacity:.55;outline:2px dashed var(--acc)}
 .cprev{display:block;width:100%;height:auto;background:#eee;border-radius:6px}
@@ -147,7 +153,7 @@ const dbDel=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
 const dbAll=st=>tx(st,'readonly',s=>s.getAll());
 
 /* ---------- state ---------- */
-const S={songs:[],song:null,view:'home',tab:'pages',pageId:null,orderSel:null,lastBars:4};
+const S={songs:[],song:null,view:'home',tab:'pages',pageId:null,orderSel:null,lastBars:4,lastLv:110};
 const E={mode:'draw',sel:null,pi:0,addPart:false,scale:1,tx:0,ty:0,ptrs:new Map(),g:null,p:null,fitK:1};
 const song=()=>S.song;
 const clipById=id=>song().clips.find(c=>c.id===id);
@@ -173,8 +179,11 @@ async function shrink(file){const url=URL.createObjectURL(file);try{const img=aw
 async function addFiles(files){if(!files.length)return;const s=song();toast(`${files.length}枚を取り込み中…`,1200);for(const f of files){try{const{blob,w,h}=await shrink(f);const id=uid();await dbPut('images',{id,blob});s.pages.push({id,w,h,v:1})}catch(e){toast('読み込めない画像がありました')}}touch();await saveNow();render()}
 
 /* rotate 90° clockwise, keep clips aligned */
-async function rotatePage(p){const img=await loadImg(await pageURL(p));const c=document.createElement('canvas');c.width=p.h;c.height=p.w;const x=c.getContext('2d');x.translate(p.h,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);await dbPut('images',{id:p.id,blob:await toBlob(c,.9)});[p.w,p.h]=[p.h,p.w];p.v++;
- for(const cl of song().clips)for(const pt of cl.parts)if((pt.pageId||cl.pageId)===p.id){const m=pt.q.map(([a,b])=>[1-b,a]);pt.q=[m[3],m[0],m[1],m[2]]}
+function rot90(img,w,h){const c=document.createElement('canvas');c.width=h;c.height=w;const x=c.getContext('2d');x.translate(h,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);return c}
+const rotQ=q=>{const m=q.map(([a,b])=>[1-b,a]);return[m[3],m[0],m[1],m[2]]};
+async function rotatePage(p){const img=await loadImg(await pageURL(p));await dbPut('images',{id:p.id,blob:await toBlob(rot90(img,p.w,p.h),.9)});[p.w,p.h]=[p.h,p.w];p.v++;
+ if(p.scan){const o=await dbGet('images',p.id+'_o');if(o){const u=URL.createObjectURL(o.blob);const oi=await loadImg(u);URL.revokeObjectURL(u);await dbPut('images',{id:p.id+'_o',blob:await toBlob(rot90(oi,oi.naturalWidth,oi.naturalHeight),.9)});[p.ow,p.oh]=[p.oh,p.ow]}if(p.scan.q)p.scan.q=rotQ(p.scan.q)}
+ for(const cl of song().clips)for(const pt of cl.parts)if(cl.pageId===p.id)pt.q=rotQ(pt.q)
  touch();render()}
 
 /* ---------- clip geometry & rendering ---------- */
@@ -228,8 +237,8 @@ function vSong(){const s=song();
  ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():vOrder()}`}
 
 function vPages(){const s=song();
- return `<div class=main>${s.pages.length?`<div class=grid id=sortpages>${s.pages.map((p,i)=>`<div class="pcard sitem"><img data-page=${p.id} data-act=pageEdit data-id=${p.id} alt=""><div class=pbar><span class=handle>≡</span><span class=cnt>${i+1}　${s.clips.filter(c=>c.pageId===p.id).length}枠</span><button data-act=pageRot data-id=${p.id}>⟳</button><button data-act=pageDel data-id=${p.id} class=danger>✕</button></div></div>`).join('')}</div><p class=hint>写真をタップして切り抜き。≡ をドラッグで並べ替え、⟳ で右に90°回転。</p>`:'<p class=empty>バンドスコアの写真を追加してください。<br>複数枚まとめて選べます。</p>'}</div>
- <div class=bar><button class=pri data-act=addLib>写真を選ぶ</button><button data-act=addCam>カメラで撮る</button></div>`}
+ return `<div class=main>${s.pages.length?`<div class=grid id=sortpages>${s.pages.map((p,i)=>`<div class="pcard sitem"><img data-page=${p.id} data-act=pageEdit data-id=${p.id} alt=""><div class=pbar><span class=handle>≡</span><span class=cnt>${i+1}　${s.clips.filter(c=>c.pageId===p.id).length}枠${p.scan?'・補正済':''}</span><button data-act=pageScan data-id=${p.id}>補正</button><button data-act=pageRot data-id=${p.id}>⟳</button><button data-act=pageDel data-id=${p.id} class=danger>✕</button></div></div>`).join('')}</div><p class=hint>写真をタップして切り抜き。「補正」で平面に直す・白黒化。≡ で並べ替え、⟳ で右に90°回転。</p>`:'<p class=empty>バンドスコアの写真を追加してください。<br>複数枚まとめて選べます。</p>'}</div>
+ <div class=bar><button class=pri data-act=addLib>写真を選ぶ</button><button data-act=addCam>カメラで撮る</button>${s.pages.length?'<button data-act=bwAll>全ページ白黒</button>':''}</div>`}
 
 function vClips(){const s=song();
  return `<div class=main>${s.clips.length?`<ul class=list>${clipsSorted().map(c=>`<li class="row col"><img class=cprev data-clip=${c.id} alt=""><div class=rowb><b class=grow>${esc(c.name)}<small>${c.bars}小節${c.parts.length>1?`・追加の段${c.parts.length-1}`:''}</small></b><button data-act=clipEdit data-id=${c.id}>編集</button><button class=pri data-act=clipAdd data-id=${c.id}>＋演奏順</button></div></li>`).join('')}</ul>`:'<p class=empty>まだ切り抜きがありません。<br>「ページ」タブで写真をタップし、ドラムの段を指でなぞって囲んでください。</p>'}</div>`}
@@ -249,6 +258,15 @@ function vEditor(){const s=song();const p=pageById(S.pageId);const i=s.pages.ind
  return `<header><button data-act=edBack>‹ 戻る</button><h1>ページ ${i+1}/${s.pages.length}</h1><button data-act=edPrev ${i>0?'':'disabled'}>◀</button><button data-act=edNext ${i<s.pages.length-1?'':'disabled'}>▶</button></header>
  <div class=edwrap><div class=stage id=stage><div class=world id=world><img id=pimg alt=""><svg id=ov xmlns="http://www.w3.org/2000/svg"></svg></div></div><div class=edtools id=edtools></div></div>`}
 
+function vScan(){const p=pageById(S.pageId);const sc=p.scan||{};
+ return `<header><button data-act=scBack>‹ 戻る</button><h1>スキャン補正</h1><button class=pri data-act=scApply>適用</button></header>
+ <div class=edwrap><div class=stage id=sstage><canvas id=scv></canvas></div><div class=edtools>
+ <div class=trow><button data-act=scMode data-m=edit id=scE class=on>四隅</button><button data-act=scMode data-m=prev id=scP>仕上がり</button><button data-act=scAuto>四隅を自動で</button></div>
+ <div class=trow><label class=chk><input type=checkbox id=scFlat ${sc.flat===false?'':'checked'}> 四隅で平面に直す</label><label class=chk><input type=checkbox id=scBw ${sc.bw===false?'':'checked'}> 影を消して白黒に</label></div>
+ <div class=trow><span class=mut>薄く</span><input type=range id=scLv min=40 max=200 value=${sc.lv||S.lastLv}><span class=mut>濃く</span></div>
+ ${p.scan?'<div class=trow><button data-act=scRestore class=danger>元の写真に戻す</button></div>':''}
+ <div class=mut style="padding:2px 4px">紙の四隅に丸を合わせて「適用」。ドラッグ中は左上か右上に拡大表示します。</div></div></div>`}
+
 function vPlay(){const s=song();
  return `<div class=play id=play><div class=pscroll id=pscroll><div class=ptop id=ptop>${esc(s.name)}　♩=${s.bpm}</div><div id=pcontent>${s.order.map((it,i)=>{if(it.t==='l')return `<div class=plbl>${esc(it.text)}</div>`;const c=clipById(it.clip);return c?`<img class=pimg data-clip=${c.id} data-oi=${i} alt="">`:''}).join('')}</div><div class=pbot></div></div>
  <div class=rline></div>
@@ -257,13 +275,14 @@ function vPlay(){const s=song();
 /* ---------- render ---------- */
 function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');const st=m&&render.key===key?m.scrollTop:0;
  if(S.view!=='play')stopPlay(true);
- app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():vPlay();
+ app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():vPlay();
  render.key=key;const m2=$('.main');if(m2){m2.scrollTop=S.scrollEnd?1e9:st;S.scrollEnd=false}
  fillImages(app);
  if(S.view==='home')storInfo();
  if(S.view==='song'&&S.tab==='pages'&&$('#sortpages'))sortable($('#sortpages'),true,(a,b)=>{const ps=song().pages;ps.splice(b,0,ps.splice(a,1)[0]);touch();render()});
  if(S.view==='song'&&S.tab==='order'&&$('#sortorder'))sortable($('#sortorder'),false,(a,b)=>{const o=song().order;o.splice(b,0,o.splice(a,1)[0]);S.orderSel=null;touch();render()});
  if(S.view==='editor')mountEditor();
+ if(S.view==='scan')mountScan();
  if(S.view==='play')mountPlay()}
 async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ときどき書き出してください）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
 
@@ -333,6 +352,65 @@ function renderTools(){const el=$('#edtools');if(!el)return;const c=selClip();
  else h+=`<div class=hint>1本指でなぞってドラムの段を囲む／2本指で拡大・移動／枠をタップで選択して四隅を調整</div>`;
  el.innerHTML=h}
 
+/* ---------- scan correction ---------- */
+const SC={drag:-1};
+function homFwd(P){const[a,b,c,d,e,f,g,h]=sq2q(P);return([U,V])=>{const w=g*U+h*V+1;return[(a*U+b*V+c)/w,(d*U+e*V+f)/w]}}
+function homBack(P){const[a,b,c,d,e,f,g,h]=sq2q(P);const m=[e-f*h,-(b-c*h),b*f-c*e,-(d-f*g),a-c*g,-(a*f-c*d),d*h-e*g,-(a*h-b*g),a*e-b*d];return([X,Y])=>{const w=m[6]*X+m[7]*Y+m[8];return[(m[0]*X+m[1]*Y+m[2])/w,(m[3]*X+m[4]*Y+m[5])/w]}}
+/* move clip frames from the old page geometry to the new one (both expressed via the original photo) */
+function remapClips(p,os,ns,ow,oh){const toO=os&&os.flat&&os.q?homFwd(os.q.map(([x,y])=>[x*ow,y*oh])):pt=>[pt[0]*ow,pt[1]*oh];
+ const fromO=ns&&ns.flat&&ns.q?homBack(ns.q.map(([x,y])=>[x*ow,y*oh])):pt=>[pt[0]/ow,pt[1]/oh];
+ for(const c of song().clips)if(c.pageId===p.id)for(const pt of c.parts){pt.q=pt.q.map(a=>{const r=fromO(toO(a));return[clamp(r[0],0,1),clamp(r[1],0,1)]});if(!pt.free)normRect(pt)}}
+async function origBlob(p){const o=await dbGet('images',p.id+'_o');return o?o.blob:(await dbGet('images',p.id)).blob}
+const DEFQ=[[.04,.04],[.96,.04],[.96,.96],[.04,.96]];
+function autoQuad(img){try{const w=160,h=Math.max(2,Math.round(160*img.naturalHeight/img.naturalWidth));const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data;const N=w*h,g=new Uint8Array(N),hist=new Array(256).fill(0);
+ for(let i=0;i<N;i++){const v=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)|0;g[i]=v;hist[v]++}
+ let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=t}}
+ let tl=[0,0,1e9],tr=[0,0,-1e9],br=[0,0,-1e9],bl=[0,0,-1e9];
+ for(let y=0;y<h;y++)for(let X=0;X<w;X++)if(g[y*w+X]>th){const s=X+y,dd=X-y;if(s<tl[2])tl=[X,y,s];if(s>br[2])br=[X,y,s];if(dd>tr[2])tr=[X,y,dd];if(-dd>bl[2])bl=[X,y,-dd]}
+ const q=[tl,tr,br,bl].map(([a,b])=>[a/(w-1),b/(h-1)]);let A=0;for(let i=0;i<4;i++){const j=(i+1)%4;A+=q[i][0]*q[j][1]-q[j][0]*q[i][1]}
+ if(Math.abs(A)/2>.2)return q}catch(e){}return DEFQ.map(a=>a.slice())}
+function boxMax(src,w,h,r,isMax){const out=new Float32Array(w*h),tmp=new Float32Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let m=isMax?0:0,n=0;for(let k=-r;k<=r;k++){const xx=x+k;if(xx<0||xx>=w)continue;const v=src[y*w+xx];if(isMax){if(v>m)m=v}else{m+=v;n++}}tmp[y*w+x]=isMax?m:m/n}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let m=0,n=0;for(let k=-r;k<=r;k++){const yy=y+k;if(yy<0||yy>=h)continue;const v=tmp[yy*w+x];if(isMax){if(v>m)m=v}else{m+=v;n++}}out[y*w+x]=isMax?m:m/n}
+ return out}
+/* remove shading: estimate paper brightness, divide it out, then stretch contrast */
+function bwFilter(c,lv){const W=c.width,H=c.height,x=c.getContext('2d');const id=x.getImageData(0,0,W,H),d=id.data;
+ let t=c,w=W,h=H;while(w>400||h>400){w=Math.max(1,Math.round(w/2));h=Math.max(1,Math.round(h/2));const n=document.createElement('canvas');n.width=w;n.height=h;n.getContext('2d').drawImage(t,0,0,w,h);t=n}
+ const sd=t.getContext('2d').getImageData(0,0,w,h).data;let g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=sd[i*4]*.299+sd[i*4+1]*.587+sd[i*4+2]*.114;
+ const r=Math.max(2,Math.round(Math.max(w,h)/80));g=boxMax(g,w,h,r,true);g=boxMax(g,w,h,r,false);
+ const bc=document.createElement('canvas');bc.width=w;bc.height=h;const bx=bc.getContext('2d');const bi=bx.createImageData(w,h);for(let i=0;i<w*h;i++){const v=g[i];bi.data[i*4]=bi.data[i*4+1]=bi.data[i*4+2]=v;bi.data[i*4+3]=255}bx.putImageData(bi,0,0);
+ const big=document.createElement('canvas');big.width=W;big.height=H;const gx=big.getContext('2d');gx.imageSmoothingQuality='high';gx.drawImage(bc,0,0,W,H);const bd=gx.getImageData(0,0,W,H).data;
+ const lo=lv,hi=236,lut=new Uint8Array(256);for(let v=0;v<256;v++){let o=(v-lo)/(hi-lo);o=o<0?0:o>1?1:o;o=o*o*(3-2*o);lut[v]=Math.round(o*255)}
+ for(let i=0;i<d.length;i+=4){const y=d[i]*.299+d[i+1]*.587+d[i+2]*.114;const b=bd[i]<8?8:bd[i];let n=y/b*255;n=n>255?255:n|0;const o=lut[n];d[i]=d[i+1]=d[i+2]=o}
+ x.putImageData(id,0,0)}
+function processScan(img,ow,oh,o,maxSide){const c=document.createElement('canvas');let x;
+ if(o.flat&&o.q){const P=o.q.map(([a,b])=>[a*ow,b*oh]);let W=Math.max(dist(P[0],P[1]),dist(P[3],P[2])),H=Math.max(dist(P[0],P[3]),dist(P[1],P[2]));const k=Math.min(1,maxSide/Math.max(W,H));W=Math.max(2,Math.round(W*k));H=Math.max(2,Math.round(H*k));
+  const s=document.createElement('canvas');s.width=ow;s.height=oh;const sx=s.getContext('2d');sx.drawImage(img,0,0);c.width=W;c.height=H;x=c.getContext('2d');warp(sx.getImageData(0,0,ow,oh),P,x,W,H)}
+ else{const k=Math.min(1,maxSide/Math.max(ow,oh));c.width=Math.round(ow*k);c.height=Math.round(oh*k);x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height)}
+ if(o.bw)bwFilter(c,o.lv);return c}
+const scOpt=()=>({flat:$('#scFlat').checked,bw:$('#scBw').checked,lv:+$('#scLv').value,q:SC.q.map(a=>a.slice())});
+async function mountScan(){const p=pageById(S.pageId);const ob=await origBlob(p);const u=URL.createObjectURL(ob);SC.img=await loadImg(u);SC.ow=SC.img.naturalWidth;SC.oh=SC.img.naturalHeight;
+ SC.q=p.scan&&p.scan.q?p.scan.q.map(a=>a.slice()):autoQuad(SC.img);SC.mode='edit';SC.prev=null;SC.drag=-1;
+ const cv=$('#scv');cv.addEventListener('pointerdown',scDown);cv.addEventListener('pointermove',scMove);cv.addEventListener('pointerup',scUp);cv.addEventListener('pointercancel',scUp);drawScan()}
+function scFit(){const cv=$('#scv');const r=cv.getBoundingClientRect();const dpr=devicePixelRatio||1;const cw=Math.round(r.width*dpr),ch=Math.round(r.height*dpr);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}const m=24;const k=Math.min((r.width-2*m)/SC.ow,(r.height-2*m)/SC.oh);return{k,ox:(r.width-SC.ow*k)/2,oy:(r.height-SC.oh*k)/2,dpr,W:r.width,H:r.height}}
+function drawScan(){const cv=$('#scv');if(!cv||!SC.img)return;const F=scFit();SC.F=F;const x=cv.getContext('2d');x.setTransform(F.dpr,0,0,F.dpr,0,0);x.fillStyle='#3a3f45';x.fillRect(0,0,F.W,F.H);
+ if(SC.mode==='prev'){const c=SC.prev;if(c){const k=Math.min((F.W-16)/c.width,(F.H-16)/c.height);x.drawImage(c,(F.W-c.width*k)/2,(F.H-c.height*k)/2,c.width*k,c.height*k)}else{x.fillStyle='#fff';x.font='15px sans-serif';x.textAlign='center';x.fillText('仕上がりを作成中…',F.W/2,F.H/2)}return}
+ x.drawImage(SC.img,F.ox,F.oy,SC.ow*F.k,SC.oh*F.k);const P=SC.q.map(([a,b])=>[F.ox+a*SC.ow*F.k,F.oy+b*SC.oh*F.k]);
+ const path=()=>{x.moveTo(P[0][0],P[0][1]);for(let i=1;i<4;i++)x.lineTo(P[i][0],P[i][1]);x.closePath()};
+ x.beginPath();x.rect(0,0,F.W,F.H);path();x.fillStyle='rgba(0,0,0,.45)';x.fill('evenodd');x.beginPath();path();x.strokeStyle='#d9480f';x.lineWidth=2;x.stroke();
+ P.forEach((p,i)=>{x.beginPath();x.arc(p[0],p[1],SC.drag===i?5:13,0,7);x.fillStyle=SC.drag===i?'#d9480f':'rgba(255,255,255,.85)';x.fill();x.lineWidth=2.5;x.strokeStyle='#d9480f';x.stroke()});
+ if(SC.drag>=0){const p=P[SC.drag];const R=70,Z=3,cx=p[0]<F.W/2?F.W-R-12:R+12,cy=R+12;const sx=(p[0]-F.ox)/F.k,sy=(p[1]-F.oy)/F.k,kk=F.k*Z;
+  x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.clip();x.fillStyle='#3a3f45';x.fillRect(cx-R,cy-R,2*R,2*R);x.drawImage(SC.img,cx-sx*kk,cy-sy*kk,SC.ow*kk,SC.oh*kk);x.restore();
+  x.beginPath();x.arc(cx,cy,R,0,7);x.strokeStyle='#fff';x.lineWidth=3;x.stroke();x.beginPath();x.moveTo(cx-14,cy);x.lineTo(cx+14,cy);x.moveTo(cx,cy-14);x.lineTo(cx,cy+14);x.strokeStyle='#d9480f';x.lineWidth=2;x.stroke()}}
+function scDown(e){if(SC.mode!=='edit'||!SC.F)return;const r=e.target.getBoundingClientRect(),F=SC.F,mx=e.clientX-r.left,my=e.clientY-r.top;let bi=-1,bd=48;
+ SC.q.forEach(([a,b],i)=>{const d=Math.hypot(F.ox+a*SC.ow*F.k-mx,F.oy+b*SC.oh*F.k-my);if(d<bd){bd=d;bi=i}});if(bi<0)return;
+ SC.drag=bi;SC.off=[F.ox+SC.q[bi][0]*SC.ow*F.k-mx,F.oy+SC.q[bi][1]*SC.oh*F.k-my];try{e.target.setPointerCapture(e.pointerId)}catch(_){}drawScan()}
+function scMove(e){if(SC.drag<0)return;const r=e.target.getBoundingClientRect(),F=SC.F;SC.q[SC.drag]=[clamp((e.clientX-r.left+SC.off[0]-F.ox)/F.k/SC.ow,0,1),clamp((e.clientY-r.top+SC.off[1]-F.oy)/F.k/SC.oh,0,1)];drawScan()}
+function scUp(){if(SC.drag<0)return;SC.drag=-1;SC.prev=null;drawScan()}
+let scT;function scPreview(){clearTimeout(scT);SC.prev=null;drawScan();scT=setTimeout(()=>{if(S.view!=='scan')return;SC.prev=processScan(SC.img,SC.ow,SC.oh,scOpt(),1100);drawScan()},120)}
+async function applyScan(p,img,o){const ow=img.naturalWidth,oh=img.naturalHeight;if(!(await dbGet('images',p.id+'_o')))await dbPut('images',{id:p.id+'_o',blob:(await dbGet('images',p.id)).blob});
+ const c=processScan(img,ow,oh,o,2000);await dbPut('images',{id:p.id,blob:await toBlob(c,.9)});remapClips(p,p.scan,o,ow,oh);p.scan=o;p.ow=ow;p.oh=oh;p.w=c.width;p.h=c.height;p.v++}
+
 /* ---------- play ---------- */
 const P={run:false,b:0,segs:[],total:0,R:0,set:0,last:0,raf:0,touching:false};
 let wl=null;
@@ -356,7 +434,7 @@ function tick(ts){if(!P.run)return;const dt=P.last?Math.min(.1,(ts-P.last)/1000)
  if(!P.touching){sc.scrollTop=Math.round(posOf(P.b))}P.set=sc.scrollTop;showInfo();P.raf=requestAnimationFrame(tick)}
 function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
 function stopPlay(silent){P.run=false;cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
-addEventListener('resize',()=>{if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200)});
+addEventListener('resize',()=>{if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
 
 /* ---------- PDF ---------- */
 function pdfBytes(pages){const enc=new TextEncoder();const chunks=[];let len=0;const offs=[];const push=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length};
@@ -392,14 +470,14 @@ const safeName=n=>(n||'song').replace(/[\\/:*?"<>|#&'%]/g,'_').trim()||'song';
 /* ---------- song export / import ---------- */
 const blobToDataURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 function dataURLToBlob(d){const[h,b64]=d.split(',');const bin=atob(b64);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:(h.match(/:(.*?);/)||[])[1]||'image/jpeg'})}
-async function exportSong(s){toast('書き出し準備中…',1200);const images={};for(const p of s.pages){const r=await dbGet('images',p.id);if(r)images[p.id]=await blobToDataURL(r.blob)}
+async function exportSong(s){toast('書き出し準備中…',1200);const images={};for(const p of s.pages){const r=await dbGet('images',p.id);if(r)images[p.id]=await blobToDataURL(r.blob);const o=await dbGet('images',p.id+'_o');if(o)images[p.id+'_o']=await blobToDataURL(o.blob)}
  const data={format:'drumscore',version:1,exportedAt:new Date().toISOString(),song:s,images};const file=new File([JSON.stringify(data)],safeName(s.name)+'.drumscore.json',{type:'application/json'});const url=URL.createObjectURL(file);
  sheet(`「${s.name}」の書き出し準備ができました`,[{label:'保存先を選ぶ（iCloud Driveなど）',cls:'pri',fn:async()=>{if(await shareFile(file,url)){s.exported=Date.now();await dbPut('songs',s);if(S.view==='home')render()}}}],`<p class=mut>共有シートで「"ファイル"に保存」→ iCloud Drive を選んでください。（${(file.size/1048576).toFixed(1)}MB）</p>`)}
 async function importFile(f){try{const data=JSON.parse(await f.text());if(data.format!=='drumscore'||!data.song)throw new Error('このアプリの書き出しファイルではありません');let sg=data.song;const imgs=data.images||{};
  const ex=S.songs.find(x=>x.id===sg.id);let copy=false;
- if(ex){const i=await sheet(`「${ex.name}」はすでにあります`,[{label:'上書きする',cls:'danger'},{label:'コピーとして追加'}]);if(i<0)return;copy=i===1;if(!copy)for(const p of ex.pages)if(!sg.pages.some(q=>q.id===p.id))await dbDel('images',p.id)}
+ if(ex){const i=await sheet(`「${ex.name}」はすでにあります`,[{label:'上書きする',cls:'danger'},{label:'コピーとして追加'}]);if(i<0)return;copy=i===1;if(!copy)for(const p of ex.pages){await dbDel('images',p.id+'_o');if(!sg.pages.some(q=>q.id===p.id))await dbDel('images',p.id)}}
  const map={};if(copy){sg=JSON.parse(JSON.stringify(sg));sg.id=uid();sg.name+=' コピー';for(const p of sg.pages){map[p.id]=uid();p.id=map[p.id]}for(const c of sg.clips)c.pageId=map[c.pageId]}
- for(const p of sg.pages){const src=copy?Object.keys(map).find(k=>map[k]===p.id):p.id;if(imgs[src])await dbPut('images',{id:p.id,blob:dataURLToBlob(imgs[src])});p.v=(p.v||1)+1}
+ for(const p of sg.pages){const src=copy?Object.keys(map).find(k=>map[k]===p.id):p.id;if(imgs[src])await dbPut('images',{id:p.id,blob:dataURLToBlob(imgs[src])});if(imgs[src+'_o'])await dbPut('images',{id:p.id+'_o',blob:dataURLToBlob(imgs[src+'_o'])});p.v=(p.v||1)+1}
  sg.exported=Date.now();sg.updated=sg.updated||Date.now();await dbPut('songs',sg);await loadSongs();S.view='home';render();toast(`「${sg.name}」を読み込みました`)}catch(e){sheet('読み込めませんでした',[],`<p>${esc(e.message)}</p>`)}}
 
 /* ---------- actions ---------- */
@@ -410,7 +488,7 @@ function parseBulk(str){const out=[],miss=[];const cs=clipsSorted();for(const to
 const A={
  newSong:async()=>{const n=await ask('曲名','');if(n==null)return;const s={id:uid(),name:n.trim()||'無題',bpm:120,beats:4,showExtra:false,pages:[],clips:[],order:[],created:Date.now(),updated:Date.now(),exported:0};await dbPut('songs',s);S.songs.unshift(s);S.song=s;S.view='song';S.tab='pages';render()},
  open:d=>{S.song=S.songs.find(s=>s.id===d.id);S.view='song';S.tab=S.song.pages.length?(S.song.order.length?'order':'clips'):'pages';S.orderSel=null;render()},
- songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'書き出し（バックアップ・端末間の受け渡し）',fn:()=>exportSong(s)},{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'削除',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」を削除します。元に戻せません。`,'削除する',true))return;for(const p of s.pages)await dbDel('images',p.id);await dbDel('songs',s.id);await loadSongs();render()}}])},
+ songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'書き出し（バックアップ・端末間の受け渡し）',fn:()=>exportSong(s)},{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'削除',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」を削除します。元に戻せません。`,'削除する',true))return;for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);await loadSongs();render()}}])},
  importSong:()=>$('#fimp').click(),
  back:async()=>{await saveNow();await loadSongs();S.view='home';render()},
  rename:async()=>{const n=await ask('曲名',song().name);if(n){song().name=n.trim();touch();render()}},
@@ -418,7 +496,16 @@ const A={
  addLib:()=>$('#flib').click(),addCam:()=>$('#fcam').click(),
  pageEdit:d=>{S.pageId=d.id;E.sel=null;E.addPart=false;S.view='editor';render()},
  pageRot:d=>rotatePage(pageById(d.id)),
- pageDel:async d=>{const s=song();const n=s.clips.filter(c=>c.pageId===d.id);if(!await confirmD(`このページを削除します。${n.length?`\n切り抜き${n.length}個と、演奏順の該当項目も消えます。`:''}`,'削除する',true))return;const ids=new Set(n.map(c=>c.id));s.clips=s.clips.filter(c=>!ids.has(c.id));s.order=s.order.filter(it=>!(it.t==='c'&&ids.has(it.clip)));s.pages=s.pages.filter(p=>p.id!==d.id);await dbDel('images',d.id);touch();render()},
+ pageScan:d=>{S.pageId=d.id;S.view='scan';render()},
+ bwAll:async()=>{const s=song();const ps=s.pages.filter(p=>!(p.scan&&p.scan.bw));if(!ps.length)return toast('すべて白黒化済みです');toast(`${ps.length}ページを白黒化中…`,2500);await new Promise(r=>setTimeout(r,60));
+  for(const p of ps){const u=URL.createObjectURL(await origBlob(p));const img=await loadImg(u);URL.revokeObjectURL(u);const sc=p.scan||{};await applyScan(p,img,{flat:!!sc.flat,q:sc.q||null,bw:true,lv:sc.lv||S.lastLv})}
+  touch();await saveNow();render();toast('白黒化しました')},
+ scBack:()=>{S.view='song';S.tab='pages';render()},
+ scMode:d=>{SC.mode=d.m;$('#scE').classList.toggle('on',d.m==='edit');$('#scP').classList.toggle('on',d.m==='prev');if(d.m==='prev'&&!SC.prev)scPreview();else drawScan()},
+ scAuto:()=>{SC.q=autoQuad(SC.img);SC.prev=null;if(SC.mode==='prev')scPreview();else drawScan()},
+ scApply:async()=>{const p=pageById(S.pageId);const o=scOpt();if(!o.flat&&!o.bw)return A.scRestore();toast('補正中…',1500);await new Promise(r=>setTimeout(r,60));S.lastLv=o.lv;await applyScan(p,SC.img,o);touch();await saveNow();S.view='song';S.tab='pages';render();toast('補正しました')},
+ scRestore:async()=>{const p=pageById(S.pageId);const o=await dbGet('images',p.id+'_o');if(o){remapClips(p,p.scan,null,SC.ow,SC.oh);await dbPut('images',{id:p.id,blob:o.blob});await dbDel('images',p.id+'_o');p.w=SC.ow;p.h=SC.oh;delete p.scan;delete p.ow;delete p.oh;p.v++;touch();await saveNow();toast('元の写真に戻しました')}S.view='song';S.tab='pages';render()},
+ pageDel:async d=>{const s=song();const n=s.clips.filter(c=>c.pageId===d.id);if(!await confirmD(`このページを削除します。${n.length?`\n切り抜き${n.length}個と、演奏順の該当項目も消えます。`:''}`,'削除する',true))return;const ids=new Set(n.map(c=>c.id));s.clips=s.clips.filter(c=>!ids.has(c.id));s.order=s.order.filter(it=>!(it.t==='c'&&ids.has(it.clip)));s.pages=s.pages.filter(p=>p.id!==d.id);await dbDel('images',d.id);await dbDel('images',d.id+'_o');touch();render()},
  clipEdit:d=>{const c=clipById(d.id);S.pageId=c.pageId;E.sel=c.id;E.pi=0;E.addPart=false;S.view='editor';render()},
  clipAdd:d=>{const c=clipById(d.id);song().order.push(clipItem(c.id));touch();toast(`演奏順の最後に「${c.name}」を追加`)},
  ordAdd:d=>{insertOrder([clipItem(d.id)]);render()},
@@ -455,12 +542,14 @@ const A={
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f)f(t.dataset,t,e)});
 document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;
  if(id==='cname'){const c=selClip();if(c){c.name=v;touch();drawOv()}}
+ if(id==='scLv'&&SC.mode==='prev')scPreview();
  if(id==='cbars'){const c=selClip(),n=parseFloat(v);if(c&&n>0){c.bars=n;S.lastBars=n;touch()}}});
 document.addEventListener('change',async e=>{const t=e.target,id=t.id;const s=S.song;
  if(id==='flib'||id==='fcam'){const fs=[...t.files];t.value='';addFiles(fs)}
  else if(id==='fimp'){const f=t.files[0];t.value='';if(f)importFile(f)}
  else if(id==='bpm'){const n=parseFloat(t.value);if(n>=20&&n<=400){s.bpm=n;touch()}render()}
  else if(id==='beats'){const n=parseInt(t.value);if(n>=1&&n<=16){s.beats=n;touch()}render()}
+ else if(id==='scFlat'||id==='scBw'){if(SC.mode==='prev')scPreview()}
  else if(id==='showx'){s.showExtra=t.checked;touch();render()}
  else if(id==='cfree'){const c=selClip();const part=c.parts[E.pi];part.free=t.checked;if(!part.free&&!isRect(part.q))normRect(part);touch();drawOv()}});
 document.addEventListener('gesturestart',e=>e.preventDefault());
