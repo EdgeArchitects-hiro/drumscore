@@ -53,6 +53,7 @@ small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 .badge{color:var(--acc);font-weight:700}
 .empty,.hint{color:var(--mut);text-align:center;padding:16px;font-size:14px}
 .foot{color:var(--mut);font-size:12px;text-align:center;margin-top:24px}
+.sync{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px;margin-bottom:12px}
 .warn{background:#fff3bf;border:1px solid #e9c046;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 #scv{display:block;width:100%;height:100%;touch-action:none}
@@ -84,7 +85,6 @@ input[type=range]{flex:1;height:44px;accent-color:var(--acc)}
 <div id="app"></div>
 <input type="file" id="fcam" accept="image/*" capture="environment" hidden>
 <input type="file" id="flib" accept="image/*" multiple hidden>
-<input type="file" id="fimp" accept="application/json,.json" hidden>
 
 <style>
 /* editor */
@@ -243,14 +243,18 @@ const totalBars=()=>song().order.reduce((s,it)=>{const c=it.t==='c'&&clipById(it
 const fmtT=sec=>`${Math.floor(sec/60)}分${String(Math.round(sec%60)).padStart(2,'0')}秒`;
 
 /* ---------- views ---------- */
+function vSync(){if(!GOOGLE_CLIENT_ID)return '';
+ if(gOk())return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${esc(G.email||'ログイン中')}${G.msg?'・'+esc(G.msg):G.last?'・最終同期 '+new Date(G.last).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):''}</small></div><button data-act=syncNow ${G.busy?'disabled':''}>同期</button><button data-act=logout class=ghost style="padding:0 6px;font-size:14px">ログアウト</button></div>`;
+ return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${G.email?esc(G.email)+'・ログインの期限が切れました':'ログインすると、自分のドライブ（アプリ専用の場所）に曲を保存し、ほかの端末でも使えます'}${G.msg?'・'+esc(G.msg):''}</small></div><button class=pri data-act=login>${G.email?'再ログイン':'ログイン'}</button></div>`}
 function vHome(){const stale=S.songs.filter(needsBackup);
  return `<header><h1>ドラム譜ビューア</h1></header>
  <div class=main>
- ${stale.length?`<div class=warn>${stale.length}曲が${BACKUP_DAYS}日以上書き出されていません。端末のデータは消えることがあるので、「…」→「書き出し」でiCloud Driveに保存しておくと安心です。</div>`:''}
- ${S.songs.length?`<ul class=list>${S.songs.map(s=>`<li class=row><button class="grow ghost left" data-act=open data-id=${s.id}><b>${esc(s.name)}</b><small>ページ${s.pages.length}・切り抜き${s.clips.length}・演奏順${s.order.length}${needsBackup(s)?' ・<span class=badge>未書き出し</span>':''}</small></button><button data-act=songMenu data-id=${s.id}>…</button></li>`).join('')}</ul>`:`<p class=empty>まだ曲がありません。<br>「＋ 新しい曲」から始めてください。</p>`}
+ ${vSync()}
+ ${stale.length&&GOOGLE_CLIENT_ID?`<div class=warn>${stale.length}曲が${BACKUP_DAYS}日以上Googleドライブに保存されていません。端末のデータは消えることがあるので、ログインして同期しておくと安心です。</div>`:''}
+ ${S.songs.length?`<ul class=list>${S.songs.map(s=>`<li class=row><button class="grow ghost left" data-act=open data-id=${s.id}><b>${esc(s.name)}</b><small>ページ${s.pages.length}・切り抜き${s.clips.length}・演奏順${s.order.length}${GOOGLE_CLIENT_ID&&s.updated>(s.exported||0)?' ・<span class=badge>未保存</span>':''}</small></button><button data-act=songMenu data-id=${s.id}>…</button></li>`).join('')}</ul>`:`<p class=empty>まだ曲がありません。<br>「＋ 新しい曲」から始めてください。</p>`}
  <p class=foot id=storinfo></p>
  </div>
- <div class=bar><button class=pri data-act=newSong>＋ 新しい曲</button><button data-act=importSong>読み込み</button></div>`}
+ <div class=bar><button class=pri data-act=newSong>＋ 新しい曲</button></div>`}
 
 function vSong(){const s=song();
  return `<header><button data-act=back>‹ 一覧</button><h1 data-act=rename>${esc(s.name)}</h1><button data-act=pdf>PDF</button><button class=pri data-act=play>▶ 演奏</button></header>
@@ -312,7 +316,7 @@ function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');
  if(S.view==='editor')mountEditor();
  if(S.view==='scan')mountScan();
  if(S.view==='play')mountPlay()}
-async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ときどき書き出してください）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
+async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ドライブ同期しておくと安心です）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
 
 /* ---------- drag sort ---------- */
 function sortable(list,grid,done){
@@ -508,15 +512,53 @@ const safeName=n=>(n||'song').replace(/[\\/:*?"<>|#&'%]/g,'_').trim()||'song';
 /* ---------- song export / import ---------- */
 const blobToDataURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 function dataURLToBlob(d){const[h,b64]=d.split(',');const bin=atob(b64);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:(h.match(/:(.*?);/)||[])[1]||'image/jpeg'})}
-async function exportSong(s){toast('書き出し準備中…',1200);const images={};for(const p of s.pages){const r=await dbGet('images',p.id);if(r)images[p.id]=await blobToDataURL(r.blob);const o=await dbGet('images',p.id+'_o');if(o)images[p.id+'_o']=await blobToDataURL(o.blob)}
- const data={format:'drumscore',version:1,exportedAt:new Date().toISOString(),song:s,images};const file=new File([JSON.stringify(data)],safeName(s.name)+'.drumscore.json',{type:'application/json'});const url=URL.createObjectURL(file);
- sheet(`「${s.name}」の書き出し準備ができました`,[{label:'保存先を選ぶ（iCloud Driveなど）',cls:'pri',fn:async()=>{if(await shareFile(file,url)){s.exported=Date.now();await dbPut('songs',s);if(S.view==='home')render()}}}],`<p class=mut>共有シートで「"ファイル"に保存」→ iCloud Drive を選んでください。（${(file.size/1048576).toFixed(1)}MB）</p>`)}
-async function importFile(f){try{const data=JSON.parse(await f.text());if(data.format!=='drumscore'||!data.song)throw new Error('このアプリの書き出しファイルではありません');let sg=data.song;const imgs=data.images||{};
- const ex=S.songs.find(x=>x.id===sg.id);let copy=false;
- if(ex){const i=await sheet(`「${ex.name}」はすでにあります`,[{label:'上書きする',cls:'danger'},{label:'コピーとして追加'}]);if(i<0)return;copy=i===1;if(!copy)for(const p of ex.pages){await dbDel('images',p.id+'_o');if(!sg.pages.some(q=>q.id===p.id))await dbDel('images',p.id)}}
- const map={};if(copy){sg=JSON.parse(JSON.stringify(sg));sg.id=uid();sg.name+=' コピー';for(const p of sg.pages){map[p.id]=uid();p.id=map[p.id]}for(const c of sg.clips)c.pageId=map[c.pageId]}
- for(const p of sg.pages){const src=copy?Object.keys(map).find(k=>map[k]===p.id):p.id;if(imgs[src])await dbPut('images',{id:p.id,blob:dataURLToBlob(imgs[src])});if(imgs[src+'_o'])await dbPut('images',{id:p.id+'_o',blob:dataURLToBlob(imgs[src+'_o'])});p.v=(p.v||1)+1}
- sg.exported=Date.now();sg.updated=sg.updated||Date.now();await dbPut('songs',sg);await loadSongs();S.view='home';render();toast(`「${sg.name}」を読み込みました`)}catch(e){sheet('読み込めませんでした',[],`<p>${esc(e.message)}</p>`)}}
+
+/* ---------- Google Drive sync: appDataFolder = private to this app and this Google account, not shareable ---------- */
+const GOOGLE_CLIENT_ID='302661544861-329ccv7vmmei73ekf4odl9vvpculoms5.apps.googleusercontent.com';
+const GD='https://www.googleapis.com',SCOPE='https://www.googleapis.com/auth/drive.appdata email';
+const G={token:null,exp:0,email:'',busy:false,msg:'',last:0};
+try{const t=JSON.parse(localStorage.getItem('ds_tok')||'null');if(t&&t.exp>Date.now()){G.token=t.token;G.exp=t.exp}G.email=localStorage.getItem('ds_email')||'';G.last=+localStorage.getItem('ds_last')||0}catch(e){}
+const gOk=()=>!!(G.token&&G.exp>Date.now()+30e3);
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+function markDeleted(id){try{const d=JSON.parse(localStorage.getItem('ds_del')||'[]');d.push(id);lsSet('ds_del',JSON.stringify(d))}catch(e){}}
+let tc=null,gisP=null;
+function loadGIS(){return gisP||(gisP=new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=res;sc.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.append(sc)}))}
+async function initGIS(){if(!GOOGLE_CLIENT_ID||tc)return;try{await loadGIS();tc=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:SCOPE,callback:onToken,error_callback:e=>toast(e&&e.type==='popup_closed'?'ログインを中止しました':'ログイン画面を開けませんでした')})}catch(e){}}
+function login(){if(!tc){initGIS();return toast('準備中です。少し待ってからもう一度押してください')}G.msg='';tc.requestAccessToken(G.email?{prompt:'',login_hint:G.email}:{prompt:'consent'})}
+async function onToken(r){if(!r||r.error||!r.access_token)return toast('ログインできませんでした');
+ G.token=r.access_token;G.exp=Date.now()+(+r.expires_in||3600)*1000;let email='';try{email=(await (await gf('/oauth2/v3/userinfo')).json()).email||''}catch(e){}
+ if(G.email&&email&&email!==G.email){const ok=await confirmD(`この端末の曲は ${G.email} のドライブと同期していました。\n${email} に切り替えると、この端末の曲がこのアカウントのドライブにも保存されます。`,'切り替える');if(!ok){revoke();G.token=null;if(S.view==='home')render();return}lsSet('ds_last',null);G.last=0;for(const s of S.songs){s.sv={};s.exported=0;s.synced=false;await dbPut('songs',s)}}
+ G.email=email||G.email;lsSet('ds_email',G.email);lsSet('ds_tok',JSON.stringify({token:G.token,exp:G.exp}));if(S.view==='home')render();syncAll()}
+function revoke(){try{if(G.token&&window.google)google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}}
+async function logout(){if(!await confirmD('ログアウトします。この端末の曲はそのまま残ります。','ログアウト'))return;revoke();G.token=null;G.exp=0;lsSet('ds_tok',null);render()}
+async function gf(url,o={}){if(!G.token)throw new Error('auth');const r=await fetch(url.startsWith('http')?url:GD+url,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+G.token}});if(r.status===401){G.token=null;lsSet('ds_tok',null);throw new Error('auth')}if(!r.ok)throw new Error('Drive '+r.status);return r}
+async function gList(){const m=new Map();let pt='';do{const r=await (await gf(`/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)${pt?'&pageToken='+pt:''}`)).json();for(const f of r.files||[])m.set(f.name,f);pt=r.nextPageToken||''}while(pt);return m}
+async function gPut(files,name,blob,props){const ex=files.get(name);const meta={name,appProperties:props};if(!ex)meta.parents=['appDataFolder'];const b='dsb'+uid();
+ const body=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${blob.type||'application/octet-stream'}\r\n\r\n`,blob,`\r\n--${b}--`]);
+ const r=await (await gf(`${GD}/upload/drive/v3/files${ex?'/'+ex.id:''}?uploadType=multipart&fields=id,name,appProperties`,{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).json();files.set(name,r);return r}
+const gGet=async id=>(await gf(`/drive/v3/files/${id}?alt=media`)).blob();
+async function gDel(files,name){const x=files.get(name);if(x){await gf('/drive/v3/files/'+x.id,{method:'DELETE'});files.delete(name)}}
+async function pushSong(files,s){s.sv=s.sv||{};const pre=`i_${s.id}_`;
+ for(const p of s.pages){if(s.sv[p.id]===p.v&&files.has(pre+p.id))continue;const m=await dbGet('images',p.id);if(m)await gPut(files,pre+p.id,m.blob,{v:String(p.v)});const o=await dbGet('images',p.id+'_o');if(o)await gPut(files,pre+p.id+'_o',o.blob,{v:String(p.v)});else await gDel(files,pre+p.id+'_o');s.sv[p.id]=p.v}
+ for(const n of [...files.keys()])if(n.startsWith(pre)&&!s.pages.some(p=>n===pre+p.id||n===pre+p.id+'_o'))await gDel(files,n);
+ for(const k of Object.keys(s.sv))if(!s.pages.some(p=>p.id===k))delete s.sv[k];
+ s.exported=Date.now();s.synced=true;await gPut(files,'s_'+s.id+'.json',new Blob([JSON.stringify(s)],{type:'application/json'}),{u:String(s.updated)});await dbPut('songs',s)}
+async function pullSong(files,f){const rs=JSON.parse(await (await gGet(f.id)).text());const ls=S.songs.find(x=>x.id===rs.id);const pre=`i_${rs.id}_`;
+ for(const p of rs.pages){const lp=ls&&ls.pages.find(q=>q.id===p.id);if(lp&&lp.v===p.v&&await dbGet('images',p.id))continue;
+  const fm=files.get(pre+p.id);if(fm)await dbPut('images',{id:p.id,blob:await gGet(fm.id)});const fo=files.get(pre+p.id+'_o');if(fo)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else await dbDel('images',p.id+'_o')}
+ if(ls)for(const p of ls.pages)if(!rs.pages.some(q=>q.id===p.id)){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}
+ rs.sv={};for(const p of rs.pages)rs.sv[p.id]=p.v;rs.exported=Date.now();rs.synced=true;await dbPut('songs',rs)}
+async function syncAll(){if(G.busy||!gOk()||S.view!=='home')return;G.busy=true;G.msg='同期中…';render();let n=0;
+ try{await saveNow();const files=await gList();
+  let del=[];try{del=JSON.parse(localStorage.getItem('ds_del')||'[]')}catch(e){}
+  for(const id of del)for(const nm of [...files.keys()])if(nm==='s_'+id+'.json'||nm.startsWith('i_'+id+'_'))await gDel(files,nm);lsSet('ds_del','[]');
+  await loadSongs();
+  for(const f of [...files.values()]){const m=f.name.match(/^s_(.+)\.json$/);if(!m||del.includes(m[1]))continue;const ls=S.songs.find(s=>s.id===m[1]);const ru=+((f.appProperties||{}).u||0);if(!ls||ru>ls.updated){await pullSong(files,f);n++}}
+  await loadSongs();
+  for(const s of S.songs){const f=files.get('s_'+s.id+'.json');if(!f&&s.synced){for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);n++;continue}const ru=f?+((f.appProperties||{}).u||0):-1;if(!f||s.updated>ru||s.updated>(s.exported||0)){await pushSong(files,s);n++}}
+  await loadSongs();G.last=Date.now();lsSet('ds_last',String(G.last));G.msg='';if(n)toast(`${n}曲を同期しました`)}
+ catch(e){G.msg=e.message==='auth'?'ログインし直してください':'同期できませんでした（電波を確認）'}
+ G.busy=false;if(S.view==='home')render()}
 
 /* ---------- actions ---------- */
 function insertOrder(items){const s=song();const at=S.orderSel==null?s.order.length:S.orderSel+1;s.order.splice(at,0,...items);if(S.orderSel!=null)S.orderSel+=items.length;else S.scrollEnd=true;touch()}
@@ -526,9 +568,11 @@ function parseBulk(str){const out=[],miss=[];const cs=clipsSorted();for(const to
 const A={
  newSong:async()=>{const n=await ask('曲名','');if(n==null)return;const s={id:uid(),name:n.trim()||'無題',bpm:120,beats:4,showExtra:false,pages:[],clips:[],order:[],created:Date.now(),updated:Date.now(),exported:0};await dbPut('songs',s);S.songs.unshift(s);S.song=s;S.view='song';S.tab='pages';render()},
  open:d=>{S.song=S.songs.find(s=>s.id===d.id);S.view='song';S.tab=S.song.pages.length?(S.song.order.length?'order':'clips'):'pages';S.orderSel=null;render()},
- songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'書き出し（バックアップ・端末間の受け渡し）',fn:()=>exportSong(s)},{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'削除',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」を削除します。元に戻せません。`,'削除する',true))return;for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);await loadSongs();render()}}])},
- importSong:()=>$('#fimp').click(),
- back:async()=>{await saveNow();await loadSongs();S.view='home';render()},
+ songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'削除',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」を削除します。元に戻せません。`,'削除する',true))return;for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);markDeleted(s.id);await loadSongs();render()}}])},
+ back:async()=>{await saveNow();await loadSongs();S.view='home';render();if(gOk())syncAll()},
+ login:()=>login(),
+ logout:()=>logout(),
+ syncNow:()=>{if(gOk())syncAll();else login()},
  rename:async()=>{const n=await ask('曲名',song().name);if(n){song().name=n.trim();touch();render()}},
  tab:d=>{S.tab=d.t;render()},
  addLib:()=>$('#flib').click(),addCam:()=>$('#fcam').click(),
@@ -584,7 +628,6 @@ document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;
  if(id==='cbars'){const c=selClip(),n=parseFloat(v);if(c&&n>0){c.bars=n;S.lastBars=n;touch()}}});
 document.addEventListener('change',async e=>{const t=e.target,id=t.id;const s=S.song;
  if(id==='flib'||id==='fcam'){const fs=[...t.files];t.value='';addFiles(fs)}
- else if(id==='fimp'){const f=t.files[0];t.value='';if(f)importFile(f)}
  else if(id==='bpm'){const n=parseFloat(t.value);if(n>=20&&n<=400){s.bpm=n;touch()}render()}
  else if(id==='beats'){const n=parseInt(t.value);if(n>=1&&n<=16){s.beats=n;touch()}render()}
  else if(id==='cgen'){const c=selClip();if(c){c.gen=t.value?{k:t.value,num:!!(c.gen&&c.gen.num)}:null;touch();renderTools()}}
@@ -601,7 +644,7 @@ function icon(){try{const c=document.createElement('canvas');c.width=c.height=18
 
 /* ---------- start ---------- */
 (async()=>{try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}
- icon();try{await loadSongs()}catch(e){$('#app').innerHTML='<p class=empty>この環境では端末内に保存できません。Safariで開いてください。</p>';return}render()})();
+ icon();initGIS();try{await loadSongs()}catch(e){$('#app').innerHTML='<p class=empty>この環境では端末内に保存できません。Safariで開いてください。</p>';return}render();if(gOk())syncAll()})();
 window.__A=A;window.__S=S;
 }
 </script>
