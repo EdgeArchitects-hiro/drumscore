@@ -163,7 +163,10 @@ async function loadSongs(){S.songs=(await dbAll('songs')).sort((a,b)=>b.updated-
 let saveT;
 function touch(){if(!S.song)return;S.song.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
 async function saveNow(){clearTimeout(saveT);if(S.song)await dbPut('songs',S.song)}
-function needsBackup(s){const now=Date.now();return s.updated>(s.exported||0)&&now-(s.exported||s.created)>BACKUP_DAYS*DAY}
+const TRASH_DAYS=30;
+async function hardDelete(s){for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);markDeleted(s.id)}
+async function purgeTrash(){let n=0;for(const s of S.songs)if(s.trashed&&Date.now()-s.trashed>TRASH_DAYS*DAY){await hardDelete(s);n++}if(n)await loadSongs()}
+function needsBackup(s){if(s.trashed)return false;const now=Date.now();return s.updated>(s.exported||0)&&now-(s.exported||s.created)>BACKUP_DAYS*DAY}
 
 /* ---------- small UI helpers ---------- */
 function toast(msg,ms=1800){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),ms)}
@@ -246,15 +249,18 @@ const fmtT=sec=>`${Math.floor(sec/60)}分${String(Math.round(sec%60)).padStart(2
 function vSync(){if(!GOOGLE_CLIENT_ID)return '';
  if(gOk())return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${esc(G.email||'ログイン中')}${G.msg?'・<span id=syncmsg>'+esc(G.msg)+'</span>':G.last?'・最終同期 '+new Date(G.last).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):''}</small></div><button data-act=syncNow ${G.busy?'disabled':''}>同期</button><button data-act=logout class=ghost style="padding:0 6px;font-size:14px">ログアウト</button></div>`;
  return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${G.email?esc(G.email)+'・ログインの期限が切れました':'ログインすると、自分のドライブ（アプリ専用の場所）に曲を保存し、ほかの端末でも使えます'}${G.msg?'・'+esc(G.msg):''}</small></div><button class=pri data-act=login>${G.email?'再ログイン':'ログイン'}</button></div>`}
-function vHome(){const stale=S.songs.filter(needsBackup);
+function vHome(){const stale=S.songs.filter(needsBackup);const live=S.songs.filter(s=>!s.trashed),tr=S.songs.length-live.length;
  return `<header><h1>ドラム譜ビューア</h1></header>
  <div class=main>
  ${vSync()}
  ${stale.length&&GOOGLE_CLIENT_ID?`<div class=warn>${stale.length}曲が${BACKUP_DAYS}日以上Googleドライブに保存されていません。端末のデータは消えることがあるので、ログインして同期しておくと安心です。</div>`:''}
- ${S.songs.length?`<ul class=list>${S.songs.map(s=>`<li class=row><button class="grow ghost left" data-act=open data-id=${s.id}><b>${esc(s.name)}</b><small>ページ${s.pages.length}・切り抜き${s.clips.length}・演奏順${s.order.length}${GOOGLE_CLIENT_ID&&s.updated>(s.exported||0)?' ・<span class=badge>未保存</span>':''}</small></button><button data-act=songMenu data-id=${s.id}>…</button></li>`).join('')}</ul>`:`<p class=empty>まだ曲がありません。<br>「＋ 新しい曲」から始めてください。</p>`}
+ ${live.length?`<ul class=list>${live.map(s=>`<li class=row><button class="grow ghost left" data-act=open data-id=${s.id}><b>${esc(s.name)}</b><small>ページ${s.pages.length}・切り抜き${s.clips.length}・演奏順${s.order.length}${GOOGLE_CLIENT_ID&&s.updated>(s.exported||0)?' ・<span class=badge>未保存</span>':''}</small></button><button data-act=songMenu data-id=${s.id}>…</button></li>`).join('')}</ul>`:`<p class=empty>まだ曲がありません。<br>「＋ 新しい曲」から始めてください。</p>`}
+ ${tr?`<p style="text-align:center;margin-top:16px"><button data-act=trash>🗑 ゴミ箱（${tr}曲）</button></p>`:''}
  <p class=foot id=storinfo></p>
  </div>
  <div class=bar><button class=pri data-act=newSong>＋ 新しい曲</button></div>`}
+function vTrash(){const ts=S.songs.filter(s=>s.trashed).sort((a,b)=>b.trashed-a.trashed);
+ return `<header><button data-act=trashBack>‹ 一覧</button><h1>ゴミ箱</h1></header><div class=main><p class=mut style="margin:0 0 12px">ゴミ箱の曲は、移動してから${TRASH_DAYS}日たつと完全に削除されます。それまでは元に戻せます。</p>${ts.length?`<ul class=list>${ts.map(s=>{const left=Math.max(0,Math.ceil((s.trashed+TRASH_DAYS*DAY-Date.now())/DAY));return `<li class=row><div class="grow left"><b>${esc(s.name)}</b><small>あと${left}日で完全に削除・ページ${s.pages.length}・切り抜き${s.clips.length}</small></div><button class=pri data-act=restore data-id=${s.id}>元に戻す</button><button class=danger data-act=purge data-id=${s.id}>完全に削除</button></li>`}).join('')}</ul>`:'<p class=empty>ゴミ箱は空です。</p>'}</div>`}
 
 function vSong(){const s=song();
  return `<header><button data-act=back>‹ 一覧</button><h1 data-act=rename>${esc(s.name)}</h1><button data-act=pdf>PDF</button><button class=pri data-act=play>▶ 演奏</button></header>
@@ -307,7 +313,7 @@ function vPlay(){const s=song();
 /* ---------- render ---------- */
 function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');const st=m&&render.key===key?m.scrollTop:0;
  if(S.view!=='play')stopPlay(true);
- app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():vPlay();
+ app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():S.view==='trash'?vTrash():vPlay();
  render.key=key;const m2=$('.main');if(m2){m2.scrollTop=S.scrollEnd?1e9:st;S.scrollEnd=false}
  fillImages(app);
  if(S.view==='home')storInfo();
@@ -549,7 +555,7 @@ async function pullSong(files,f){const rs=JSON.parse(await (await gGet(f.id)).te
   const fm=files.get(pre+p.id);if(fm)await dbPut('images',{id:p.id,blob:await gGet(fm.id)});const fo=files.get(pre+p.id+'_o');if(fo)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else await dbDel('images',p.id+'_o')}
  if(ls)for(const p of ls.pages)if(!rs.pages.some(q=>q.id===p.id)){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}
  rs.sv={};for(const p of rs.pages)rs.sv[p.id]=p.v;rs.exported=Date.now();rs.synced=true;await dbPut('songs',rs)}
-async function syncAll(){if(G.busy||!gOk()||S.view!=='home')return;G.busy=true;G.done=0;G.msg='同期中…（アプリを閉じずにお待ちください）';render();let n=0;
+async function syncAll(){if(G.busy||!gOk()||(S.view!=='home'&&S.view!=='trash'))return;G.busy=true;G.done=0;G.msg='同期中…（アプリを閉じずにお待ちください）';render();let n=0;
  try{await saveNow();const files=await gList();
   let del=[];try{del=JSON.parse(localStorage.getItem('ds_del')||'[]')}catch(e){}
   for(const id of del)for(const nm of [...files.keys()])if(nm==='s_'+id+'.json'||nm.startsWith('i_'+id+'_'))await gDel(files,nm);lsSet('ds_del','[]');
@@ -559,7 +565,7 @@ async function syncAll(){if(G.busy||!gOk()||S.view!=='home')return;G.busy=true;G
   for(const s of S.songs){const f=files.get('s_'+s.id+'.json');if(!f&&s.synced){for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);n++;continue}const ru=f?+((f.appProperties||{}).u||0):-1;if(!f||s.updated>ru||s.updated>(s.exported||0)){await pushSong(files,s);n++}}
   await loadSongs();G.last=Date.now();lsSet('ds_last',String(G.last));G.msg='';if(n)toast(`${n}曲を同期しました`)}
  catch(e){G.msg=e.message==='auth'?'ログインし直してください':'同期できませんでした（電波を確認）'}
- G.busy=false;if(S.view==='home')render()}
+ G.busy=false;if(S.view==='home'||S.view==='trash')render()}
 
 /* ---------- actions ---------- */
 function insertOrder(items){const s=song();const at=S.orderSel==null?s.order.length:S.orderSel+1;s.order.splice(at,0,...items);if(S.orderSel!=null)S.orderSel+=items.length;else S.scrollEnd=true;touch()}
@@ -569,9 +575,13 @@ function parseBulk(str){const out=[],miss=[];const cs=clipsSorted();for(const to
 const A={
  newSong:async()=>{const n=await ask('曲名','');if(n==null)return;const s={id:uid(),name:n.trim()||'無題',bpm:120,beats:4,showExtra:false,pages:[],clips:[],order:[],created:Date.now(),updated:Date.now(),exported:0};await dbPut('songs',s);S.songs.unshift(s);S.song=s;S.view='song';S.tab='pages';render()},
  open:d=>{S.song=S.songs.find(s=>s.id===d.id);S.view='song';S.tab=S.song.pages.length?(S.song.order.length?'order':'clips'):'pages';S.orderSel=null;render()},
- songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'削除',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」を削除します。元に戻せません。`,'削除する',true))return;for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);markDeleted(s.id);await loadSongs();render()}}])},
- back:async()=>{await saveNow();await loadSongs();S.view='home';render();if(gOk())syncAll()},
+ songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'ゴミ箱へ移動',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」をゴミ箱へ移動します。\n${TRASH_DAYS}日間はゴミ箱から元に戻せます。`,'ゴミ箱へ移動',true))return;s.trashed=Date.now();s.updated=Date.now();await dbPut('songs',s);await loadSongs();render();toast('ゴミ箱へ移動しました');if(gOk())syncAll()}}])},
+ back:async()=>{await saveNow();S.song=null;await loadSongs();S.view='home';render();if(gOk())syncAll()},
  login:()=>login(),
+ trash:()=>{S.view='trash';render()},
+ trashBack:()=>{S.view='home';render()},
+ restore:async d=>{const s=S.songs.find(x=>x.id===d.id);delete s.trashed;s.updated=Date.now();await dbPut('songs',s);await loadSongs();toast(`「${s.name}」を元に戻しました`);S.view='home';render();if(gOk())syncAll()},
+ purge:async d=>{const s=S.songs.find(x=>x.id===d.id);if(!await confirmD(`「${s.name}」を完全に削除します。\nこの端末とGoogleドライブから消え、元に戻せません。`,'完全に削除',true))return;await hardDelete(s);await loadSongs();render();if(gOk())syncAll()},
  logout:()=>logout(),
  syncNow:()=>{if(gOk())syncAll();else login()},
  rename:async()=>{const n=await ask('曲名',song().name);if(n){song().name=n.trim();touch();render()}},
@@ -645,7 +655,7 @@ function icon(){try{const c=document.createElement('canvas');c.width=c.height=18
 
 /* ---------- start ---------- */
 (async()=>{try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}
- icon();initGIS();try{await loadSongs()}catch(e){$('#app').innerHTML='<p class=empty>この環境では端末内に保存できません。Safariで開いてください。</p>';return}render();if(gOk())syncAll()})();
+ icon();initGIS();try{await loadSongs()}catch(e){$('#app').innerHTML='<p class=empty>この環境では端末内に保存できません。Safariで開いてください。</p>';return}await purgeTrash();render();if(gOk())syncAll()})();
 window.__A=A;window.__S=S;
 }
 </script>
