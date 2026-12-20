@@ -244,7 +244,7 @@ const fmtT=sec=>`${Math.floor(sec/60)}分${String(Math.round(sec%60)).padStart(2
 
 /* ---------- views ---------- */
 function vSync(){if(!GOOGLE_CLIENT_ID)return '';
- if(gOk())return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${esc(G.email||'ログイン中')}${G.msg?'・'+esc(G.msg):G.last?'・最終同期 '+new Date(G.last).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):''}</small></div><button data-act=syncNow ${G.busy?'disabled':''}>同期</button><button data-act=logout class=ghost style="padding:0 6px;font-size:14px">ログアウト</button></div>`;
+ if(gOk())return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${esc(G.email||'ログイン中')}${G.msg?'・<span id=syncmsg>'+esc(G.msg)+'</span>':G.last?'・最終同期 '+new Date(G.last).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):''}</small></div><button data-act=syncNow ${G.busy?'disabled':''}>同期</button><button data-act=logout class=ghost style="padding:0 6px;font-size:14px">ログアウト</button></div>`;
  return `<div class=sync><div class=grow><b>☁ ドライブ同期</b><small>${G.email?esc(G.email)+'・ログインの期限が切れました':'ログインすると、自分のドライブ（アプリ専用の場所）に曲を保存し、ほかの端末でも使えます'}${G.msg?'・'+esc(G.msg):''}</small></div><button class=pri data-act=login>${G.email?'再ログイン':'ログイン'}</button></div>`}
 function vHome(){const stale=S.songs.filter(needsBackup);
  return `<header><h1>ドラム譜ビューア</h1></header>
@@ -535,8 +535,9 @@ async function gf(url,o={}){if(!G.token)throw new Error('auth');const r=await fe
 async function gList(){const m=new Map();let pt='';do{const r=await (await gf(`/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)${pt?'&pageToken='+pt:''}`)).json();for(const f of r.files||[])m.set(f.name,f);pt=r.nextPageToken||''}while(pt);return m}
 async function gPut(files,name,blob,props){const ex=files.get(name);const meta={name,appProperties:props};if(!ex)meta.parents=['appDataFolder'];const b='dsb'+uid();
  const body=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${blob.type||'application/octet-stream'}\r\n\r\n`,blob,`\r\n--${b}--`]);
- const r=await (await gf(`${GD}/upload/drive/v3/files${ex?'/'+ex.id:''}?uploadType=multipart&fields=id,name,appProperties`,{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).json();files.set(name,r);return r}
-const gGet=async id=>(await gf(`/drive/v3/files/${id}?alt=media`)).blob();
+ const r=await (await gf(`${GD}/upload/drive/v3/files${ex?'/'+ex.id:''}?uploadType=multipart&fields=id,name,appProperties`,{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).json();files.set(name,r);gTick();return r}
+const gGet=async id=>{const b=await (await gf(`/drive/v3/files/${id}?alt=media`)).blob();gTick();return b};
+function gTick(){G.done=(G.done||0)+1;const el=$('#syncmsg');if(el)el.textContent=`同期中… ${G.done}件`}
 async function gDel(files,name){const x=files.get(name);if(x){await gf('/drive/v3/files/'+x.id,{method:'DELETE'});files.delete(name)}}
 async function pushSong(files,s){s.sv=s.sv||{};const pre=`i_${s.id}_`;
  for(const p of s.pages){if(s.sv[p.id]===p.v&&files.has(pre+p.id))continue;const m=await dbGet('images',p.id);if(m)await gPut(files,pre+p.id,m.blob,{v:String(p.v)});const o=await dbGet('images',p.id+'_o');if(o)await gPut(files,pre+p.id+'_o',o.blob,{v:String(p.v)});else await gDel(files,pre+p.id+'_o');s.sv[p.id]=p.v}
@@ -548,7 +549,7 @@ async function pullSong(files,f){const rs=JSON.parse(await (await gGet(f.id)).te
   const fm=files.get(pre+p.id);if(fm)await dbPut('images',{id:p.id,blob:await gGet(fm.id)});const fo=files.get(pre+p.id+'_o');if(fo)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else await dbDel('images',p.id+'_o')}
  if(ls)for(const p of ls.pages)if(!rs.pages.some(q=>q.id===p.id)){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}
  rs.sv={};for(const p of rs.pages)rs.sv[p.id]=p.v;rs.exported=Date.now();rs.synced=true;await dbPut('songs',rs)}
-async function syncAll(){if(G.busy||!gOk()||S.view!=='home')return;G.busy=true;G.msg='同期中…';render();let n=0;
+async function syncAll(){if(G.busy||!gOk()||S.view!=='home')return;G.busy=true;G.done=0;G.msg='同期中…（アプリを閉じずにお待ちください）';render();let n=0;
  try{await saveNow();const files=await gList();
   let del=[];try{del=JSON.parse(localStorage.getItem('ds_del')||'[]')}catch(e){}
   for(const id of del)for(const nm of [...files.keys()])if(nm==='s_'+id+'.json'||nm.startsWith('i_'+id+'_'))await gDel(files,nm);lsSet('ds_del','[]');
