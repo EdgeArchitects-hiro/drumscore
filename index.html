@@ -17,6 +17,7 @@
 --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html{background:#fff}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;overscroll-behavior:none}
 body{position:fixed;top:0;left:0;width:100%;height:var(--h,100vh);overflow:hidden;-webkit-user-select:none;user-select:none}
 #app{position:absolute;top:0;left:0;right:0;height:var(--h,100vh);display:flex;flex-direction:column}
@@ -314,12 +315,17 @@ function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');
 async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ときどき書き出してください）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
 
 /* ---------- drag sort ---------- */
-function sortable(list,grid,done){list.addEventListener('pointerdown',e=>{const h=e.target.closest('.handle');if(!h||!list.contains(h))return;e.preventDefault();
- const item=h.closest('.sitem');const from=$$(':scope>.sitem',list).indexOf(item);let cur=from,px=e.clientX,py=e.clientY;const sc=list.closest('.main');item.classList.add('dragging');try{h.setPointerCapture(e.pointerId)}catch(_){}
- const upd=()=>{const others=$$(':scope>.sitem',list).filter(x=>x!==item);let idx=others.length;for(let k=0;k<others.length;k++){const b=others[k].getBoundingClientRect();if(grid?(py<b.top||(py<b.bottom&&px<b.left+b.width/2)):py<b.top+b.height/2){idx=k;break}}if(idx!==cur){list.insertBefore(item,others[idx]||null);cur=idx}};
- let raf=requestAnimationFrame(function loop(){const r=sc.getBoundingClientRect();if(py<r.top+60)sc.scrollTop-=10;else if(py>r.bottom-60)sc.scrollTop+=10;upd();raf=requestAnimationFrame(loop)});
- const mv=ev=>{px=ev.clientX;py=ev.clientY};const end=()=>{cancelAnimationFrame(raf);h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',end);h.removeEventListener('pointercancel',end);item.classList.remove('dragging');if(cur!==from)done(from,cur)};
- h.addEventListener('pointermove',mv);h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end)})}
+function sortable(list,grid,done){
+ const start=(h,x0,y0,pid)=>{const item=h.closest('.sitem');const from=$$(':scope>.sitem',list).indexOf(item);let cur=from,px=x0,py=y0,ended=false;const sc=list.closest('.main');item.classList.add('dragging');
+  const upd=()=>{const others=$$(':scope>.sitem',list).filter(x=>x!==item);let idx=others.length;for(let k=0;k<others.length;k++){const b=others[k].getBoundingClientRect();if(grid?(py<b.top||(py<b.bottom&&px<b.left+b.width/2)):py<b.top+b.height/2){idx=k;break}}if(idx!==cur){list.insertBefore(item,others[idx]||null);cur=idx}};
+  let raf=requestAnimationFrame(function loop(){const r=sc.getBoundingClientRect();if(py<r.top+60)sc.scrollTop-=10;else if(py>r.bottom-60)sc.scrollTop+=10;upd();raf=requestAnimationFrame(loop)});
+  const pm=ev=>{if(pid!=null&&ev.pointerId!==pid)return;px=ev.clientX;py=ev.clientY};
+  const tm=ev=>{const t=ev.touches[0];if(!t)return;ev.preventDefault();px=t.clientX;py=t.clientY};
+  const end=()=>{if(ended)return;ended=true;cancelAnimationFrame(raf);upd();removeEventListener('pointermove',pm);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);removeEventListener('touchmove',tm);removeEventListener('touchend',end);removeEventListener('touchcancel',end);item.classList.remove('dragging');if(cur!==from)done(from,cur)};
+  addEventListener('pointermove',pm);addEventListener('pointerup',end);addEventListener('pointercancel',end);addEventListener('touchmove',tm,{passive:false});addEventListener('touchend',end);addEventListener('touchcancel',end)};
+ let active=false;
+ list.addEventListener('touchstart',e=>{const h=e.target.closest('.handle');if(!h||!list.contains(h)||active)return;e.preventDefault();active=true;const t=e.touches[0];start(h,t.clientX,t.clientY,null);const off=()=>{active=false;removeEventListener('touchend',off);removeEventListener('touchcancel',off)};addEventListener('touchend',off);addEventListener('touchcancel',off)},{passive:false});
+ list.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||active)return;const h=e.target.closest('.handle');if(!h||!list.contains(h))return;e.preventDefault();active=true;start(h,e.clientX,e.clientY,e.pointerId);const off=()=>{active=false;removeEventListener('pointerup',off);removeEventListener('pointercancel',off)};addEventListener('pointerup',off);addEventListener('pointercancel',off)})}
 
 /* ---------- editor ---------- */
 const clipsOn=p=>song().clips.filter(c=>c.pageId===p.id);
@@ -464,7 +470,7 @@ function tick(ts){if(!P.run)return;const dt=P.last?Math.min(.1,(ts-P.last)/1000)
  if(!P.touching){sc.scrollTop=Math.round(posOf(P.b))}P.set=sc.scrollTop;showInfo();P.raf=requestAnimationFrame(tick)}
 function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
 function stopPlay(silent){P.run=false;cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
-const setH=()=>{const land=innerWidth>innerHeight;const sh=navigator.standalone?(land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height)):0;document.documentElement.style.setProperty('--h',Math.max(innerHeight,document.documentElement.clientHeight,sh)+'px')};setH();setTimeout(setH,300);
+const setH=()=>document.documentElement.style.setProperty('--h',innerHeight+'px');setH();setTimeout(setH,300);
 addEventListener('orientationchange',()=>setTimeout(setH,300));
 addEventListener('resize',()=>{setH();if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
 
