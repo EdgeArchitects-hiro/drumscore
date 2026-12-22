@@ -185,7 +185,9 @@ async function addFiles(files){if(!files.length)return;const s=song();toast(`${f
 /* rotate 90° clockwise, keep clips aligned */
 function rot90(img,w,h){const c=document.createElement('canvas');c.width=h;c.height=w;const x=c.getContext('2d');x.translate(h,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);return c}
 const rotQ=q=>{const m=q.map(([a,b])=>[1-b,a]);return[m[3],m[0],m[1],m[2]]};
-async function rotatePage(p){const img=await loadImg(await pageURL(p));await dbPut('images',{id:p.id,blob:await toBlob(rot90(img,p.w,p.h),.9)});[p.w,p.h]=[p.h,p.w];p.v++;
+let rotBusy=false;
+async function rotatePage(p){if(rotBusy)return;rotBusy=true;try{await rotatePage0(p)}catch(e){toast('回転できませんでした')}rotBusy=false}
+async function rotatePage0(p){if(!p.scan)await dbDel('images',p.id+'_o');const img=await loadImg(await pageURL(p));await dbPut('images',{id:p.id,blob:await toBlob(rot90(img,p.w,p.h),.9)});[p.w,p.h]=[p.h,p.w];p.v++;
  if(p.scan){const o=await dbGet('images',p.id+'_o');if(o){const u=URL.createObjectURL(o.blob);const oi=await loadImg(u);URL.revokeObjectURL(u);await dbPut('images',{id:p.id+'_o',blob:await toBlob(rot90(oi,oi.naturalWidth,oi.naturalHeight),.9)});[p.ow,p.oh]=[p.oh,p.ow]}if(p.scan.q)p.scan.q=rotQ(p.scan.q)}
  for(const cl of song().clips)for(const pt of cl.parts)if(cl.pageId===p.id)pt.q=rotQ(pt.q)
  touch();render()}
@@ -406,7 +408,7 @@ function homBack(P){const[a,b,c,d,e,f,g,h]=sq2q(P);const m=[e-f*h,-(b-c*h),b*f-c
 function remapClips(p,os,ns,ow,oh){const toO=os&&os.flat&&os.q?homFwd(os.q.map(([x,y])=>[x*ow,y*oh])):pt=>[pt[0]*ow,pt[1]*oh];
  const fromO=ns&&ns.flat&&ns.q?homBack(ns.q.map(([x,y])=>[x*ow,y*oh])):pt=>[pt[0]/ow,pt[1]/oh];
  for(const c of song().clips)if(c.pageId===p.id)for(const pt of c.parts){pt.q=pt.q.map(a=>{const r=fromO(toO(a));return[clamp(r[0],0,1),clamp(r[1],0,1)]});if(!pt.free)normRect(pt)}}
-async function origBlob(p){const o=await dbGet('images',p.id+'_o');return o?o.blob:(await dbGet('images',p.id)).blob}
+async function origBlob(p){const o=await dbGet('images',p.id+'_o');if(o&&p.scan)return o.blob;if(o)await dbDel('images',p.id+'_o');return (await dbGet('images',p.id)).blob}
 const DEFQ=[[.04,.04],[.96,.04],[.96,.96],[.04,.96]];
 function autoQuad(img){try{const w=160,h=Math.max(2,Math.round(160*img.naturalHeight/img.naturalWidth));const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data;const N=w*h,g=new Uint8Array(N),hist=new Array(256).fill(0);
  for(let i=0;i<N;i++){const v=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)|0;g[i]=v;hist[v]++}
@@ -454,7 +456,7 @@ function scDown(e){if(SC.mode!=='edit'||!SC.F)return;const r=e.target.getBoundin
 function scMove(e){if(SC.drag<0)return;const r=e.target.getBoundingClientRect(),F=SC.F;SC.q[SC.drag]=[clamp((e.clientX-r.left+SC.off[0]-F.ox)/F.k/SC.ow,0,1),clamp((e.clientY-r.top+SC.off[1]-F.oy)/F.k/SC.oh,0,1)];drawScan()}
 function scUp(){if(SC.drag<0)return;SC.drag=-1;SC.prev=null;drawScan()}
 let scT;function scPreview(){clearTimeout(scT);SC.prev=null;drawScan();scT=setTimeout(()=>{if(S.view!=='scan')return;SC.prev=processScan(SC.img,SC.ow,SC.oh,scOpt(),1100);drawScan()},120)}
-async function applyScan(p,img,o){const ow=img.naturalWidth,oh=img.naturalHeight;if(!(await dbGet('images',p.id+'_o')))await dbPut('images',{id:p.id+'_o',blob:(await dbGet('images',p.id)).blob});
+async function applyScan(p,img,o){const ow=img.naturalWidth,oh=img.naturalHeight;if(!p.scan||!(await dbGet('images',p.id+'_o')))await dbPut('images',{id:p.id+'_o',blob:(await dbGet('images',p.id)).blob});
  const c=processScan(img,ow,oh,o,2000);await dbPut('images',{id:p.id,blob:await toBlob(c,.9)});remapClips(p,p.scan,o,ow,oh);p.scan=o;p.ow=ow;p.oh=oh;p.w=c.width;p.h=c.height;p.v++}
 
 /* ---------- play ---------- */
@@ -596,7 +598,7 @@ const A={
  scBack:()=>{S.view='song';S.tab='pages';render()},
  scMode:d=>{SC.mode=d.m;$('#scE').classList.toggle('on',d.m==='edit');$('#scP').classList.toggle('on',d.m==='prev');if(d.m==='prev'&&!SC.prev)scPreview();else drawScan()},
  scAuto:()=>{SC.q=autoQuad(SC.img);SC.prev=null;if(SC.mode==='prev')scPreview();else drawScan()},
- scApply:async()=>{const p=pageById(S.pageId);const o=scOpt();if(!o.flat&&!o.bw)return A.scRestore();toast('補正中…',1500);await new Promise(r=>setTimeout(r,60));S.lastLv=o.lv;await applyScan(p,SC.img,o);touch();await saveNow();S.view='song';S.tab='pages';render();toast('補正しました')},
+ scApply:async()=>{const p=pageById(S.pageId);const o=scOpt();if(!o.flat&&!o.bw)return A.scRestore();toast('補正中…',1500);await new Promise(r=>setTimeout(r,60));S.lastLv=o.lv;try{await applyScan(p,SC.img,o)}catch(e){return sheet('補正できませんでした',[],`<p>もう一度「適用」を押してください。続く場合は、アプリを開き直してからお試しください。</p>`)}touch();await saveNow();S.view='song';S.tab='pages';render();toast('補正しました')},
  scRestore:async()=>{const p=pageById(S.pageId);const o=await dbGet('images',p.id+'_o');if(o){remapClips(p,p.scan,null,SC.ow,SC.oh);await dbPut('images',{id:p.id,blob:o.blob});await dbDel('images',p.id+'_o');p.w=SC.ow;p.h=SC.oh;delete p.scan;delete p.ow;delete p.oh;p.v++;touch();await saveNow();toast('元の写真に戻しました')}S.view='song';S.tab='pages';render()},
  pageDel:async d=>{const s=song();const n=s.clips.filter(c=>c.pageId===d.id);if(!await confirmD(`このページを削除します。${n.length?`\n切り抜き${n.length}個と、演奏順の該当項目も消えます。`:''}`,'削除する',true))return;const ids=new Set(n.map(c=>c.id));s.clips=s.clips.filter(c=>!ids.has(c.id));s.order=s.order.filter(it=>!(it.t==='c'&&ids.has(it.clip)));s.pages=s.pages.filter(p=>p.id!==d.id);await dbDel('images',d.id);await dbDel('images',d.id+'_o');touch();render()},
  clipEdit:d=>{const c=clipById(d.id);S.pageId=c.pageId;E.sel=c.id;E.pi=0;E.addPart=false;S.view='editor';render()},
