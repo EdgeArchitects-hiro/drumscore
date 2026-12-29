@@ -135,7 +135,7 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
 .pimg{display:block;width:100%;height:auto;flex:none}
 .prow{display:flex;align-items:center}
 .play{--u:1px}
-.main.score{padding-left:0;padding-right:0}.scsheet{--u:clamp(.5px,.111vw,1px);background:#fff;padding:12px 6px 20px}.scsheet .prow{margin-bottom:6px;cursor:pointer}.sctitle{padding:0 6px 10px;font-size:15px}
+.main.score{padding-left:0;padding-right:0}#spcur{position:absolute;width:3px;margin-left:-1.5px;background:var(--acc);opacity:.75;border-radius:2px;pointer-events:none;display:none;z-index:2}.scsheet{position:relative;--u:clamp(.5px,.111vw,1px);background:#fff;padding:12px 6px 20px}.scsheet .prow{margin-bottom:6px;cursor:pointer}.sctitle{padding:0 6px 10px;font-size:15px}
 .sim{position:relative;width:100%;height:calc(56*var(--u));background:#fff}
 .simstaff{position:absolute;left:0;right:0;top:calc(15.5*var(--u));height:calc(33*var(--u));border-left:1px solid #000;border-right:1px solid #000;background:repeating-linear-gradient(to bottom,#000 0 1px,transparent 1px calc(8*var(--u)))}
 .restbar{position:absolute;left:25%;right:25%;top:calc(27*var(--u));height:calc(10*var(--u));background:#000}
@@ -166,7 +166,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30g';
+const APP_VER='2026-12-30h';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -411,10 +411,22 @@ const itemPct=(s,c)=>{const per=s.perLine??4;return !per||c.bars>=per?100:+(c.ba
 function vScore(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。</p></div>`;
  const cs=[...new Set(s.order.filter(o=>o.t==='c').map(o=>clipById(o.clip)).filter(c=>c&&!c.gen))],no=cs.filter(c=>!hasSeq(c));
  if(cs.length&&no.length===cs.length)return `<div class=main><p class=empty>まだ音符がありません。<br>「MIDI」タブで「全部を自動読み取り」を押すか、マス目に入力すると、ここにドラム譜ができます。</p></div>`;
- let b=0;const adv=it=>{const n=Math.max(1,Math.round(it.bars)),a=b;b+=n;return `data-act=scGo data-b=${a} data-n=${n}`};
- return `<div class="main score">${no.length?`<div class=warn style="margin:8px 12px">${esc(no.map(c=>c.name).join('、'))} は音符がないので、写真のまま表示しています。</div>`:''}
- <div class=scsheet><div class=sctitle><b>${esc(s.name)}</b>　♩=${s.bpm}</div>${rowsOf(s).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>{const at=adv(it);return it.sim?simHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):it.rest?restHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):`<img class=pimg ${at} data-eng=2 data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`}).join('')}</div>`).join('')}</div>
- <p class=hint style="padding:0 12px">小節をタップすると、MIDIタブでその小節を直せます。「▶ 演奏」と「出力」のPDFも、この譜面になります。1行の小節数は「演奏順」タブで変えられます。</p></div>`}
+ let b=0;const adv=it=>{const n=Math.max(1,Math.round(it.bars)),a=b;b+=n;return `data-act=spSeek data-b=${a} data-n=${n}`};
+ if(SP.song!==s.id){SP.song=s.id;SP.bar=0}
+ return `<div class=sqtool><button class=pri data-act=spPlay id=spplay>▶</button><button data-act=spTop title="最初へ">⇤</button><button data-act=bpmM>−</button><button data-act=bpmSet>♩=<b id=plbpm>${s.bpm}</b></button><button data-act=bpmP>＋</button><button data-act=scGo id=scgo>✎ 直す</button></div>
+ <div class="main score">${no.length?`<div class=warn style="margin:8px 12px">${esc(no.map(c=>c.name).join('、'))} は音符がないので、写真のまま表示しています。</div>`:''}
+ <div class=scsheet><div class=sctitle><b>${esc(s.name)}</b></div><div id=spcur></div>${rowsOf(s).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>{const at=adv(it);return it.sim?simHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):it.rest?restHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):`<img class=pimg ${at} data-eng=2 data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`}).join('')}</div>`).join('')}</div>
+ <p class=hint style="padding:0 12px">▶ で音を鳴らしながらバーが横に流れます。小節をタップすると、そこから再生したり、「✎ 直す」でMIDIタブを開いたりできます。右上の「▶ 演奏」と「出力」のPDFも、この譜面になります。1行の小節数は「演奏順」タブで変えられます。</p></div>`}
+/* playback on the drum score: a bar runs across each line in time with the sound */
+const SP={on:false,raf:0,bar:0,row:null,song:null};
+function spPlace(pos,scroll){const el=$$('.scsheet [data-b]').find(e=>pos<+e.dataset.b+ +e.dataset.n),cur=$('#spcur');if(!el||!cur)return false;const n=+el.dataset.n,p=Math.max(0,pos-el.dataset.b),i=Math.min(n-1,Math.floor(p)),row=el.closest('.prow');let f=(i+p-i)/n;
+ /* in drawn bars the notes start a little after the barline */
+ const c=el.dataset.clip&&clipById(el.dataset.clip);if(c&&engClip(c,true).eng){const div=c.seq.div,a=19.6/EW,sw=(1-a-4.9/EW)/div;f=(i+a+(p-i)*div*sw)/n}
+ cur.style.display='block';cur.style.left=el.offsetLeft+f*el.offsetWidth+'px';cur.style.top=row.offsetTop-3+'px';cur.style.height=row.offsetHeight+6+'px';
+ if(scroll&&SP.row!==row){SP.row=row;const m=$('.main'),y=row.getBoundingClientRect().top-m.getBoundingClientRect().top+m.scrollTop;m.scrollTo({top:Math.max(0,y-m.clientHeight*.3),behavior:'smooth'})}return true}
+function spStop(){if(!SP.on)return;SP.on=false;cancelAnimationFrame(SP.raf);auStop();wakeOff();const b=$('#spplay');if(b)b.textContent='▶'}
+function spStart(){const s=song(),{bars}=songTimeline(s),total=bars.length*s.beats;if(!total)return;if(SP.bar>=bars.length)SP.bar=0;auStart(flatEvents(bars,s.beats),SP.bar*s.beats,s.bpm);SP.on=true;SP.row=null;wakeOn();$('#spplay').textContent='■';
+ const step=()=>{if(!SP.on)return;const b=Math.max(SP.bar*s.beats,auBeat());if(b>=total){spStop();SP.bar=0;spPlace(0,true);return}SP.bar=Math.floor(b/s.beats+1e-6);spPlace(b/s.beats,true);SP.raf=requestAnimationFrame(step)};step()}
 function vPlay(){const s=song();
  return `<div class=play id=play><div class=pscroll id=pscroll><div class=ptop id=ptop>${esc(s.name)}　♩=${s.bpm}</div><div id=pcontent>${(P.rowsAll=rowsOf(s)).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>it.sim?simHTML(it,pctOf(s,it)):it.rest?restHTML(it,pctOf(s,it)):`<img class=pimg data-eng=1 data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`).join('')}</div>`).join('')}</div><div class=pbot></div></div>
  <div class=rline></div>
@@ -422,7 +434,7 @@ function vPlay(){const s=song();
 
 /* ---------- render ---------- */
 function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');const st=m&&render.key===key?m.scrollTop:0;
- if(S.view!=='play')stopPlay(true);
+ spStop();if(S.view!=='play')stopPlay(true);
  if(S.view!=='seq'&&!(S.view==='song'&&S.tab==='midi')&&SQ.playing)sqPlayStop();
  app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():S.view==='trash'?vTrash():S.view==='seq'?vSeq():vPlay();
  render.key=key;const m2=$('.main');if(m2){m2.scrollTop=S.scrollEnd?1e9:st;S.scrollEnd=false}
@@ -434,6 +446,7 @@ function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');
  if(S.view==='scan')mountScan();
  if(S.view==='seq')mountSeq();
  if(S.view==='song'&&S.tab==='midi'&&$('#sqscroll')){SQ.mode='song';mountSeq()}
+ if(S.view==='song'&&S.tab==='score'&&$('#spcur'))requestAnimationFrame(()=>spPlace(SP.bar));
  if(S.view==='play')mountPlay()}
 async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ドライブ同期しておくと安心です）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
 
@@ -577,7 +590,7 @@ const P={run:false,b:0,segs:[],total:0,R:0,set:0,last:0,raf:0,touching:false};
 let wl=null;
 async function wakeOn(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function wakeOff(){try{wl&&wl.release()}catch(e){}wl=null}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.view==='play')wakeOn()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(S.view==='play'||SP.on))wakeOn()});
 function mountPlay(){const sc=$('#pscroll');P.sc=sc;P.run=false;layoutPlay();
  for(const im of $$('#pcontent img'))im.addEventListener('load',()=>layoutPlay(true));
  sc.addEventListener('touchstart',()=>{P.touching=true},{passive:true});const te=()=>{P.touching=false};sc.addEventListener('touchend',te,{passive:true});sc.addEventListener('touchcancel',te,{passive:true});
@@ -597,7 +610,7 @@ function startPlay(){if(!P.segs.length)return toast('演奏順が空です');lay
 function stopPlay(silent){P.run=false;auStop();cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
 const setH=()=>document.documentElement.style.setProperty('--h',innerHeight+'px');setH();setTimeout(setH,300);
 addEventListener('orientationchange',()=>setTimeout(setH,300));
-addEventListener('resize',()=>{setH();if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
+addEventListener('resize',()=>{setH();if($('#spcur')&&!SP.on)setTimeout(()=>spPlace(SP.bar),200);if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
 
 /* ---------- PDF ---------- */
 function pdfBytes(pages){const enc=new TextEncoder();const chunks=[];let len=0;const offs=[];const push=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length};
@@ -991,7 +1004,10 @@ const A={
  exportMenu:()=>sheet('出力',[{label:'PDF（譜面）',fn:()=>exportPDF()},{label:'MIDI（入力したドラム）',fn:()=>exportMIDI()}]),
  seqOpen:d=>{S.clipId=d.id;SQ.mode='clip';SQ.bar=0;S.view='seq';render()},
  seqAll:()=>{SQ.bar=0;S.tab='midi';render()},
- scGo:(d,t,e)=>{const r=t.getBoundingClientRect(),n=+d.n;SQ.bar=+d.b+Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n)));S.tab='midi';S.sqTo=true;render()},
+ scGo:()=>{SQ.bar=SP.bar;S.tab='midi';S.sqTo=true;render()},
+ spPlay:()=>{if(SP.on)spStop();else spStart()},
+ spTop:()=>{const on=SP.on;spStop();SP.bar=0;SP.row=null;spPlace(0,true);if(on)spStart()},
+ spSeek:(d,t,e)=>{const r=t.getBoundingClientRect(),n=+d.n,on=SP.on;spStop();SP.bar=+d.b+Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n)));spPlace(SP.bar);if(on)spStart()},
  exportMidi:()=>{sqPlayStop();saveNow();exportMIDI()},
  sqBack:async()=>{sqPlayStop();await saveNow();S.view='song';S.tab=SQ.mode==='song'?'order':'clips';render()},
  sqPlay:()=>{if(SQ.playing)sqPlayStop();else sqPlayStart()},
@@ -1024,7 +1040,7 @@ const A={
  plToggle:()=>{P.run?stopPlay():startPlay()},
  bpmM:()=>{const s=song();s.bpm=Math.max(20,s.bpm-1);$('#plbpm').textContent=s.bpm;auTempo(s.bpm);touch()},
  bpmP:()=>{const s=song();s.bpm=Math.min(400,s.bpm+1);$('#plbpm').textContent=s.bpm;auTempo(s.bpm);touch()},
- bpmSet:async()=>{const s=song();const v=parseFloat(await ask('BPM',String(s.bpm)));if(v>=20&&v<=400){s.bpm=v;$('#plbpm').textContent=v;touch()}},
+ bpmSet:async()=>{const s=song();const v=parseFloat(await ask('BPM',String(s.bpm)));if(v>=20&&v<=400){s.bpm=v;$('#plbpm').textContent=v;auTempo(v);touch()}},
  plTop:()=>{P.sc.scrollTop=0;P.set=0;P.b=beatOf(0);showInfo()},
  plVo:()=>{const s=song();s.showExtra=!s.showExtra;touch();const b=P.run?P.b:null;stopPlay(true);render();if(b!=null){requestAnimationFrame(()=>setTimeout(()=>{layoutPlay();P.sc.scrollTop=Math.round(posOf(b));startPlay()},300))}},
  plEng:()=>{const s=song();if(!s.engrave&&!s.clips.some(hasSeq))return toast('まだ音符が入力されていません。「MIDI」タブで入力してください',2500);s.engrave=!s.engrave;touch();const b=P.run?P.b:null;stopPlay(true);render();if(b!=null){requestAnimationFrame(()=>setTimeout(()=>{layoutPlay();P.sc.scrollTop=Math.round(posOf(b));startPlay()},300))}}
