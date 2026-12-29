@@ -119,13 +119,15 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
 .ptop{display:flex;align-items:flex-end;justify-content:center;color:#999;padding-bottom:10px;font-size:14px}
 .pimg{display:block;width:100%;height:auto;flex:none}
 .prow{display:flex;align-items:center}
-.sim{position:relative;width:100%;height:56px;background:#fff}
-.simstaff{position:absolute;left:0;right:0;top:15.25px;height:33.5px;border-left:1.5px solid #000;border-right:1.5px solid #000;background:repeating-linear-gradient(to bottom,#000 0 1.5px,transparent 1.5px 8px)}
-.restbar{position:absolute;left:25%;right:25%;top:27px;height:10px;background:#000;box-shadow:-2px 0 0 0 #000,2px 0 0 0 #000}
-.restbar::before,.restbar::after{content:'';position:absolute;top:-3px;width:2px;height:16px;background:#000}.restbar::before{left:-2px}.restbar::after{right:-2px}
-.restnum{position:absolute;left:0;right:0;top:0;text-align:center;font-size:14px;font-weight:700;line-height:14px}
-.simsign{position:absolute;left:calc(50% - 30px);top:0;width:60px;height:56px}
-.simtxt{position:absolute;left:calc(50% + 36px);top:32px;transform:translateY(-50%);font-size:16px;font-weight:700;line-height:20px;color:#000;background:#fff;padding:0 6px;white-space:nowrap}
+.play{--u:1px}
+.sim{position:relative;width:100%;height:calc(56*var(--u));background:#fff}
+.simstaff{position:absolute;left:0;right:0;top:calc(15.5*var(--u));height:calc(33*var(--u));border-left:1px solid #000;border-right:1px solid #000;background:repeating-linear-gradient(to bottom,#000 0 1px,transparent 1px calc(8*var(--u)))}
+.restbar{position:absolute;left:25%;right:25%;top:calc(27*var(--u));height:calc(10*var(--u));background:#000}
+.restbar::before,.restbar::after{content:'';position:absolute;top:calc(-3*var(--u));width:1.5px;height:calc(16*var(--u));background:#000}.restbar::before{left:-1.5px}.restbar::after{right:-1.5px}
+.restnum{position:absolute;left:0;right:0;bottom:calc(100% - 15.5*var(--u) + 1px);text-align:center;font-size:max(10px,calc(14*var(--u)));font-weight:700;line-height:1}
+.sim{margin-top:max(0px,calc(12px - 15.5*var(--u)))}
+.simsign{position:absolute;left:calc(50% - 30*var(--u));top:0;width:calc(60*var(--u));height:calc(56*var(--u))}
+.simtxt{position:absolute;left:calc(50% + 34*var(--u));top:calc(32*var(--u));transform:translateY(-50%);font-size:max(11px,calc(15*var(--u)));font-weight:600;line-height:1.2;color:#333;background:#fff;padding:0 calc(5*var(--u));white-space:nowrap}
 .plbl{background:#fff3bf;color:#5c3c00;font-weight:700;padding:4px 12px;font-size:14px;border-top:1px solid #e0c060}
 .pbot{height:80vh}
 .rline{position:absolute;left:0;right:0;top:25%;border-top:2px dashed rgba(217,72,15,.5);pointer-events:none;display:none}
@@ -324,7 +326,7 @@ function rowsOf(s){const per=s.perLine??4;const seq=[];
  flush();return rows}
 const pctOf=(s,it)=>{const per=s.perLine??4;return !per||it.bars>=per?100:+(it.bars/per*100).toFixed(4)};
 const simName=r=>r.names[0]+(r.names.length>1?'〜'+r.names[r.names.length-1]:'');
-function simSVG(grp){const two=grp>1,d=two?7:0;return `<svg class=simsign viewBox="0 0 60 56" aria-hidden="true">${(two?[-d,d]:[0]).map(o=>`<line x1="${30+o-10}" y1="42" x2="${30+o+10}" y2="22" stroke="#000" stroke-width="5"/>`).join('')}<circle cx="${30-13-d}" cy="26" r="2.6"/><circle cx="${30+13+d}" cy="38" r="2.6"/>${two?`<text x="30" y="13" text-anchor="middle" font-size="13" font-weight="700">${grp}</text>`:''}</svg>`}
+function simSVG(grp){const two=grp>1,d=two?7:0;return `<svg class=simsign viewBox="0 0 60 56" aria-hidden="true">${(two?[-d,d]:[0]).map(o=>`<line x1="${30+o-10}" y1="42" x2="${30+o+10}" y2="22" stroke="#000" stroke-width="5"/>`).join('')}<circle cx="${30-13-d}" cy="26" r="2.6"/><circle cx="${30+13+d}" cy="38" r="2.6"/></svg>${two?`<div class=restnum>${grp}</div>`:''}`}
 function restHTML(r,pct=100){return `<div class=sim style="width:${pct}%;flex:none"><div class=simstaff></div><div class=restbar></div><div class=restnum>${Math.round(r.bars*100)/100}</div></div>`}
 function drawRestRow(x,X,Y,W,H,r){const k=H/56;x.save();x.fillStyle='#fff';x.fillRect(X,Y,W,H);x.strokeStyle='#000';x.fillStyle='#000';x.lineWidth=1.5*k;
  for(let i=0;i<5;i++){const yy=Y+(16+i*8)*k;x.beginPath();x.moveTo(X,yy);x.lineTo(X+W,yy);x.stroke()}for(const xx of [X+.75*k,X+W-.75*k]){x.beginPath();x.moveTo(xx,Y+16*k);x.lineTo(xx,Y+48*k);x.stroke()}
@@ -502,7 +504,7 @@ function mountPlay(){const sc=$('#pscroll');P.sc=sc;P.run=false;layoutPlay();
  sc.addEventListener('touchstart',()=>{P.touching=true},{passive:true});const te=()=>{P.touching=false};sc.addEventListener('touchend',te,{passive:true});sc.addEventListener('touchcancel',te,{passive:true});
  sc.addEventListener('click',e=>{if(e.target.closest('.pctl'))return;$('#pctl').classList.toggle('hide')});
  wakeOn();showInfo()}
-function layoutPlay(keep){const sc=P.sc;if(!sc)return;P.R=sc.clientHeight*.25;$('#ptop').style.height=P.R+'px';const s=song();const rows=$$('#pcontent .prow'),rd=(P.rowsAll||[]).filter(r=>r.t==='r');P.segs=[];let b=0;
+function layoutPlay(keep){const sc=P.sc;if(!sc)return;$('#play').style.setProperty('--u',Math.min(1,Math.max(.5,sc.clientWidth/900))+'px');P.R=sc.clientHeight*.25;$('#ptop').style.height=P.R+'px';const s=song();const rows=$$('#pcontent .prow'),rd=(P.rowsAll||[]).filter(r=>r.t==='r');P.segs=[];let b=0;
  rows.forEach((el,k)=>{const y=el.offsetTop,end=k<rows.length-1?rows[k+1].offsetTop:y+el.offsetHeight;const r=rd[k];if(!r)return;const beats=Math.max(.25,r.bars)*s.beats;P.segs.push({y,end:Math.max(end,y+1),b0:b,beats,items:r.items.map(it=>it.sim||it.rest?{name:simName(it),bars:it.bars}:{name:it.c.name,bars:it.bars})});b+=beats});P.total=b;
  if(keep&&P.run){sc.scrollTop=Math.round(posOf(P.b));P.set=sc.scrollTop}}
 function posOf(b){const g=P.segs;if(!g.length)return 0;let y;if(b<0)y=g[0].y+b*(g[0].end-g[0].y)/g[0].beats;else if(b>=P.total)y=g[g.length-1].end;else{const s=g.find(s=>b<s.b0+s.beats);y=s.y+(b-s.b0)/s.beats*(s.end-s.y)}return y-P.R}
