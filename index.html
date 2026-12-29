@@ -165,7 +165,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30c';
+const APP_VER='2026-12-30d';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -757,6 +757,8 @@ function omrFinish(o){const{st,segs,bars,div,box,cnt,at,T,d,W,found,startX}=o;
  const beam=(x,cy)=>Math.max(box(x-1.5*d,cy-.15*d,x-.85*d,cy+.15*d),box(x+.85*d,cy-.15*d,x+1.5*d,cy+.15*d));
  /* a (possibly slanted) beam runs on past the side of a head */
  const slab=(x,cy)=>{let m=0;for(const s of[-1,1]){let n=0,k=0;for(let q=Math.round(1*d);q<=1.6*d;q++){k++;if(cnt(x+s*q,cy-.55*d,x+s*q+1,cy+.45*d)>=2)n++}m=Math.max(m,n/k)}return m};
+ /* short secondary beam (dotted eighth + sixteenth): the main beam runs along just above it */
+ const underBeam=(x,cy)=>{const f=(o)=>{const y=cy-o*d;let m=0;for(const s of[-1,1]){let n=0,k=0;for(let q=Math.round(1*d);q<=1.9*d;q++){k++;if(cnt(x+s*q,y-.22*d,x+s*q+1,y+.22*d)>=3)n++}m=Math.max(m,n/k)}return m};return f(.9)>=.65||f(1.1)>=.9};
  const nms=(a,dx)=>{a.sort((p,q)=>q.score-p.score);const k=[];for(const h of a)if(!k.some(p=>Math.abs(p.x-h.x)<dx*d))k.push(h);return k};
  /* drums inside the staff: solid heads with a long stem */
  let drums=[];for(let h=1;h<=7;h++){const cy=T+h*d/2;for(let x=Math.round(x0+.7*d);x<=xEnd-.4*d;x++){
@@ -773,7 +775,7 @@ function omrFinish(o){const{st,segs,bars,div,box,cnt,at,T,d,W,found,startX}=o;
    const k=[corner(x-.4*d,cy-.3*d),corner(x+.4*d,cy-.3*d),corner(x-.4*d,cy+.3*d),corner(x+.4*d,cy+.3*d)].sort((a,b)=>a-b);
    const up=box(x-.6*d,cy-1.05*d,x+.6*d,cy-.62*d),dn=box(x-.6*d,cy+.62*d,x+.6*d,cy+1.05*d);const sc=c*.5+k[0]*.4+k[1]*.3-.6*(up+dn);
    if(sc<.3)continue;cym.push({x,cy,score:sc})}
- let cy2=nms(cym.filter(q=>slab(q.x,q.cy)<.6),.95).filter(q=>stroke(q.x,q.cy,-1,.05,.9)>=((T-q.cy)/d<.3?2.85:.95));
+ let cy2=nms(cym.filter(q=>slab(q.x,q.cy)<.6),.95).filter(q=>!underBeam(q.x,q.cy)&&stroke(q.x,q.cy,-1,.05,.9)>=((T-q.cy)/d<.3?2.85:.95));
  const led=x=>{let m=0;for(let y=Math.round(T-1.2*d);y<=T-.75*d;y++){let n=0,k=0;for(let q=-.75*d;q<=.75*d;q++){k++;if(o.rat(Math.round(x+q),y))n++}m=Math.max(m,n/k)}return m};
  /* foot hi-hat: an x under the staff with a stem */
  const foot=nms((()=>{const r=[],cy=T+4.5*d;for(let x=Math.round(x0+.7*d);x<=xEnd-.3*d;x++){const c=box(x-.45*d,cy-.4*d,x+.45*d,cy+.4*d);if(c<.35||c>.85||beam(x,cy)>.3)continue;const e=Math.max(corner(x,cy-.36*d),corner(x,cy+.36*d));const k=[corner(x-.34*d,cy-.3*d),corner(x+.34*d,cy-.3*d),corner(x-.34*d,cy+.3*d),corner(x+.34*d,cy+.3*d)].sort((a,b)=>a-b);const dn=box(x-.3*d,cy+.62*d,x+.3*d,cy+1*d),up=box(x-.3*d,cy-1*d,x+.3*d,cy-.62*d);if(k[0]<.4||e>.4||up+dn>.4)continue;r.push({x,cy,h:9,score:k[0]})}return r})(),.95).filter(q=>stroke(q.x,q.cy,1,.2,.8)>=1.6);
