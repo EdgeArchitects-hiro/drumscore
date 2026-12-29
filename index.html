@@ -38,7 +38,7 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;height:44px;bord
 .bar.palette{padding-bottom:8px;align-items:center}
 .bar.palette button{flex:0 0 auto}
 .tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);flex:none}
-.tabs button{flex:1;border:none;border-radius:0;background:none;border-bottom:3px solid transparent;color:var(--mut)}
+.tabs button{flex:1 1 auto;padding-left:2px;padding-right:2px;white-space:nowrap;font-size:min(16px,3.9vw);border:none;border-radius:0;background:none;border-bottom:3px solid transparent;color:var(--mut)}
 .tabs button.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:700;background:none}
 .list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px}
@@ -135,6 +135,7 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
 .pimg{display:block;width:100%;height:auto;flex:none}
 .prow{display:flex;align-items:center}
 .play{--u:1px}
+.main.score{padding-left:0;padding-right:0}.scsheet{--u:clamp(.5px,.111vw,1px);background:#fff;padding:12px 6px 20px}.scsheet .prow{margin-bottom:6px;cursor:pointer}.sctitle{padding:0 6px 10px;font-size:15px}
 .sim{position:relative;width:100%;height:calc(56*var(--u));background:#fff}
 .simstaff{position:absolute;left:0;right:0;top:calc(15.5*var(--u));height:calc(33*var(--u));border-left:1px solid #000;border-right:1px solid #000;background:repeating-linear-gradient(to bottom,#000 0 1px,transparent 1px calc(8*var(--u)))}
 .restbar{position:absolute;left:25%;right:25%;top:calc(27*var(--u));height:calc(10*var(--u));background:#000}
@@ -165,7 +166,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30f';
+const APP_VER='2026-12-30g';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -257,8 +258,7 @@ function drawGen(x,X,Y,W,H,g,n){const gap=H*.09,y0=Y+H*.34,mid=y0+2*gap,x0=X+W*.
  x.restore()}
 /* engraving from the notes entered in the MIDI tab: hands = stems up, feet = stems down. h = staff position (0 top line … 8 bottom line) */
 const NOTE={CY:[-2,1],RD:[0,1],HO:[-1,1],HH:[-1,1],T1:[1,0],T2:[2,0],T3:[4,0],SD:[3,0],FT:[5,0],BD:[7,0],HP:[9,1]},FEET={BD:1,HP:1},EW=480,EH=188;
-const engOn=c=>!!(song().engrave&&!c.gen&&hasSeq(c));
-const engClip=c=>engOn(c)?{...c,eng:1}:c;
+const engClip=(c,on=song().engrave)=>on&&!c.gen&&hasSeq(c)?{...c,eng:1}:c;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 /* one beat of one voice: steps used → [{s (step), fl (flags), dot}] and rests [{s,n,fl,dot}] ; B = steps in the beat */
 function beatFigure(st,B){let g=B;for(const s of st)g=gcd(g,s);const b=B/g,on=st.map(s=>s/g),tri=b%3===0,q=tri?b/3*2:b;/* q units = a quarter, as written */
@@ -319,7 +319,7 @@ function clipURL(cl){const k=clipKey(cl);if(!clipCache.has(k))clipCache.set(k,cl
 function clipsSorted(){const s=song();const pi=id=>s.pages.findIndex(p=>p.id===id);return s.clips.slice().sort((a,b)=>pi(a.pageId)-pi(b.pageId)||Math.min(...a.parts[0].q.map(p=>p[1]))-Math.min(...b.parts[0].q.map(p=>p[1])))}
 function fillImages(root=document){
  for(const im of $$('img[data-page]',root)){const p=pageById(im.dataset.page);if(p)pageURL(p).then(u=>im.src=u)}
- for(const im of $$('img[data-clip]',root)){let c=clipById(im.dataset.clip);if(!c)continue;if(im.dataset.eng)c=engClip(c);const[W,H]=clipDims(c);im.style.aspectRatio=W+'/'+H;clipURL(c).then(u=>im.src=u)}}
+ for(const im of $$('img[data-clip]',root)){let c=clipById(im.dataset.clip);if(!c)continue;if(im.dataset.eng)c=engClip(c,im.dataset.eng==='2'||song().engrave);const[W,H]=clipDims(c);im.style.aspectRatio=W+'/'+H;clipURL(c).then(u=>im.src=u)}}
 const totalBars=()=>song().order.reduce((s,it)=>{const c=it.t==='c'&&clipById(it.clip);return s+(c?c.bars:0)},0);
 const fmtT=sec=>`${Math.floor(sec/60)}分${String(Math.round(sec%60)).padStart(2,'0')}秒`;
 
@@ -343,8 +343,8 @@ function vTrash(){const ts=S.songs.filter(s=>s.trashed).sort((a,b)=>b.trashed-a.
 
 function vSong(){const s=song();
  return `<header><button data-act=back>‹ 一覧</button><h1 data-act=rename>${esc(s.name)}</h1><button data-act=exportMenu>出力</button><button class=pri data-act=play>▶ 演奏</button></header>
- <div class=tabs>${[['pages','ページ'],['clips','切り抜き'],['order','演奏順'],['midi','MIDI']].map(([k,l])=>`<button data-act=tab data-t=${k} class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>
- ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():S.tab==='midi'?vMidi():vOrder()}`}
+ <div class=tabs>${[['pages','ページ'],['clips','切り抜き'],['order','演奏順'],['midi','MIDI'],['score','ドラム譜']].map(([k,l])=>`<button data-act=tab data-t=${k} class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>
+ ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():S.tab==='midi'?vMidi():S.tab==='score'?vScore():vOrder()}`}
 
 function vPages(){const s=song();
  return `<div class=main>${s.pages.length?`<div class=grid id=sortpages>${s.pages.map((p,i)=>`<div class="pcard sitem"><img data-page=${p.id} data-act=pageEdit data-id=${p.id} alt=""><div class=pinfo>${i+1}　${s.clips.filter(c=>c.pageId===p.id).length}枠${p.scan?'・補正済':''}</div><div class=pbar><span class=handle>≡</span><button data-act=pageScan data-id=${p.id}>補正</button><button data-act=pageRot data-id=${p.id}>⟳</button><button data-act=pageDel data-id=${p.id} class=danger>✕</button></div></div>`).join('')}</div><p class=hint>写真をタップして切り抜き。「補正」で平面に直す・白黒化。≡ で並べ替え、⟳ で右に90°回転。</p>`:'<p class=empty>バンドスコアの写真を追加してください。<br>複数枚まとめて選べます。</p>'}</div>
@@ -407,6 +407,14 @@ function drawSimRow(x,X,Y,W,H,r){const k=H/56;x.save();x.fillStyle='#fff';x.fill
  x.beginPath();x.arc(cx+(-13-d)*k,Y+26*k,2.6*k,0,7);x.arc(cx+(13+d)*k,Y+38*k,2.6*k,0,7);x.fill();x.textAlign='center';x.font=`700 ${13*k}px -apple-system,"Hiragino Sans",sans-serif`;if(two)x.fillText(String(r.grp),cx,Y+13*k);
  const t=simSide(r);if(t){x.textAlign='left';x.textBaseline='middle';x.font=`700 ${16*k}px -apple-system,"Hiragino Sans",sans-serif`;const tx=cx+36*k,tw=x.measureText(t).width;x.fillStyle='#fff';x.fillRect(tx,Y+22*k,tw+12*k,20*k);x.fillStyle='#000';x.fillText(t,tx+6*k,Y+32*k)}x.restore()}
 const itemPct=(s,c)=>{const per=s.perLine??4;return !per||c.bars>=per?100:+(c.bars/per*100).toFixed(4)};
+/* the drum score drawn from the notes, in playing order */
+function vScore(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。</p></div>`;
+ const cs=[...new Set(s.order.filter(o=>o.t==='c').map(o=>clipById(o.clip)).filter(c=>c&&!c.gen))],no=cs.filter(c=>!hasSeq(c));
+ if(cs.length&&no.length===cs.length)return `<div class=main><p class=empty>まだ音符がありません。<br>「MIDI」タブで「全部を自動読み取り」を押すか、マス目に入力すると、ここにドラム譜ができます。</p></div>`;
+ let b=0;const adv=it=>{const n=Math.max(1,Math.round(it.bars)),a=b;b+=n;return `data-act=scGo data-b=${a} data-n=${n}`};
+ return `<div class="main score">${no.length?`<div class=warn style="margin:8px 12px">${esc(no.map(c=>c.name).join('、'))} は音符がないので、写真のまま表示しています。</div>`:''}
+ <div class=scsheet><div class=sctitle><b>${esc(s.name)}</b>　♩=${s.bpm}</div>${rowsOf(s).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>{const at=adv(it);return it.sim?simHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):it.rest?restHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):`<img class=pimg ${at} data-eng=2 data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`}).join('')}</div>`).join('')}</div>
+ <p class=hint style="padding:0 12px">小節をタップすると、MIDIタブでその小節を直せます。「▶ 演奏」と「出力」のPDFも、この譜面になります。1行の小節数は「演奏順」タブで変えられます。</p></div>`}
 function vPlay(){const s=song();
  return `<div class=play id=play><div class=pscroll id=pscroll><div class=ptop id=ptop>${esc(s.name)}　♩=${s.bpm}</div><div id=pcontent>${(P.rowsAll=rowsOf(s)).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>it.sim?simHTML(it,pctOf(s,it)):it.rest?restHTML(it,pctOf(s,it)):`<img class=pimg data-eng=1 data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`).join('')}</div>`).join('')}</div><div class=pbot></div></div>
  <div class=rline></div>
@@ -604,12 +612,12 @@ function pdfBytes(pages){const enc=new TextEncoder();const chunks=[];let len=0;c
  const xref=len,N=3+pages.length*3;push(`xref\n0 ${N}\n0000000000 65535 f \n`);for(let i=1;i<N;i++)push(String(offs[i]).padStart(10,'0')+' 00000 n \n');
  push(`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
  const out=new Uint8Array(len);let o=0;for(const c of chunks){out.set(c,o);o+=c.length}return out}
-async function buildPDF(){const s=song();const W=1240,H=1754,M=60,CW=W-M*2;const pages=[];let c,x,y;
+async function buildPDF(){const s=song(),eng=S.tab==='score'||s.engrave;const W=1240,H=1754,M=60,CW=W-M*2;const pages=[];let c,x,y;
  const font=(sz,b)=>`${b?'700 ':''}${sz}px -apple-system,"Hiragino Sans",sans-serif`;
  const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);y=M;pages.push(c)};
  newPage();x.fillStyle='#1b1f24';x.font=font(34,1);x.fillText(s.name,M,y+34);x.font=font(20);x.fillStyle='#6b7078';x.fillText(`♩=${s.bpm}　${totalBars()}小節`,M,y+66);y+=92;
  for(const it of rowsOf(s)){if(it.t==='l'){if(y+44>H-M-30)newPage();x.fillStyle='#fff3bf';x.fillRect(M,y,CW,40);x.fillStyle='#5c3c00';x.font=font(22,1);x.fillText(it.text,M+12,y+28);y+=46;continue}
-  const parts=[];for(const pi of it.items){const w=Math.round(CW*pctOf(s,pi)/100);if(pi.sim||pi.rest){const cc=document.createElement('canvas');const sh=s.engrave?64:100;cc.width=w;cc.height=sh;(pi.sim?drawSimRow:drawRestRow)(cc.getContext('2d'),0,0,w,sh,pi);parts.push({cc,w,h:sh});continue}const cl=engClip(pi.c);const cc=await clipCanvas(cl);parts.push({cc,w,h:Math.round(cc.height*w/cc.width)})}
+  const parts=[];for(const pi of it.items){const w=Math.round(CW*pctOf(s,pi)/100);if(pi.sim||pi.rest){const cc=document.createElement('canvas');const sh=eng?64:100;cc.width=w;cc.height=sh;(pi.sim?drawSimRow:drawRestRow)(cc.getContext('2d'),0,0,w,sh,pi);parts.push({cc,w,h:sh});continue}const cl=engClip(pi.c,eng);const cc=await clipCanvas(cl);parts.push({cc,w,h:Math.round(cc.height*w/cc.width)})}
   let rh=Math.max(...parts.map(p=>p.h));const lim=H-2*M-30;let k=rh>lim?lim/rh:1;rh=Math.round(rh*k);if(y+rh>H-M-30)newPage();let xx=M;for(const p of parts){const w=Math.round(p.w*k),h=Math.round(p.h*k);x.drawImage(p.cc,xx,y+(rh-h)/2,w,h);xx+=w}y+=rh+10}
  const out=[];for(let i=0;i<pages.length;i++){const pc=pages[i].getContext('2d');pc.fillStyle='#999';pc.font=font(18);pc.textAlign='center';pc.fillText(`${i+1} / ${pages.length}`,W/2,H-28);const b=await toBlob(pages[i],.88);out.push({w:W,h:H,jpg:new Uint8Array(await b.arrayBuffer())})}
  return{bytes:pdfBytes(out),previews:pages}}
@@ -894,7 +902,7 @@ function barRefs(){const s=song();
  return out}
 function refEvents(refs,i,depth=0){const r=refs[i];if(!r||depth>200)return{div:16,ev:[]};if(r.edit)return{div:(r.c.seq&&r.c.seq.div)||16,ev:evOf(r.c,r.bi)};if(r.copy!=null)return refEvents(refs,r.copy,depth+1);return{div:16,ev:[]}}
 function vMidi(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。<br>演奏順どおりに全小節が並び、ドラムを読み取り・編集してMIDIにできます。</p></div>`;
- return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=mkScore>譜面にする</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqCopy>小節コピー</button><button data-act=sqPaste>貼り付け</button><button data-act=sqClear class=danger>小節クリア</button></div>
+ return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqCopy>小節コピー</button><button data-act=sqPaste>貼り付け</button><button data-act=sqClear class=danger>小節クリア</button></div>
  <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
  <div class=mut style="padding:6px 12px calc(var(--sb) + 8px);background:var(--bg)">演奏順どおりに全小節を並べています。マスをタップ：音符 → アクセント → ゴースト → 消す。同じ切り抜きは1か所を直すと全部に反映されます。灰色は「同じ」と休みの小節です。小節の番号をタップして選ぶと、▶ でそこから再生します。</div>`}
 function vSeq(){const song1=SQ.mode==='song',c=song1?null:clipById(S.clipId);
@@ -906,7 +914,7 @@ async function mountSeq(){if(SQ.mode==='clip'){SQ.clip=clipById(S.clipId);if(!SQ
  const need=[...new Set(SQ.refs.filter(r=>r.edit).map(r=>r.c))];for(const c of need){if(!$('#sqscroll'))return;try{SQ.cvs.set(c.id,await partCanvas(c))}catch(e){}drawImgs(c)}}
 function barW(i){return refEvents(SQ.refs,i).div*SQ.cw}
 function drawSeq(){const el=$('#sqscroll');if(!el)return;SQ.refs=barRefs();if(SQ.bar>=SQ.refs.length)SQ.bar=0;
- el.innerHTML=SQ.refs.map((r,i)=>`<div class="sqbar${i===SQ.bar?' sel':''}${r.edit?'':' ro'}" style="width:${barW(i)}px"><div class=sqhead data-act=sqSel data-b=${i}>${esc(r.label)}</div><canvas class=sqimg data-i=${i} width=${barW(i)*2} height=140></canvas><canvas class=sqgrid data-i=${i} width=${barW(i)*2} height=${INST.length*SQ.rh*2}></canvas></div>`).join('')+'<div class=sqph id=sqph></div>';
+ el.innerHTML=SQ.refs.map((r,i)=>`<div class="sqbar${i===SQ.bar?' sel':''}${r.edit?'':' ro'}" style="width:${barW(i)}px"><div class=sqhead data-act=sqSel data-b=${i}>${esc(r.label)}</div><canvas class=sqimg data-i=${i} width=${barW(i)*2} height=140></canvas><canvas class=sqgrid data-i=${i} width=${barW(i)*2} height=${INST.length*SQ.rh*2}></canvas></div>`).join('')+'<div class=sqph id=sqph></div>';if(S.sqTo){S.sqTo=false;el.scrollLeft=SQ.refs.slice(0,SQ.bar).reduce((a,_,i)=>a+barW(i)+2,0)}
  for(const g of $$('canvas.sqgrid',el))drawGrid(+g.dataset.i,g);for(const c of new Set(SQ.refs.filter(r=>r.edit).map(r=>r.c)))drawImgs(c);syncDiv()}
 function syncDiv(){const sel=$('#sqdiv'),r=SQ.refs[SQ.bar];if(!sel)return;sel.disabled=!(r&&r.edit);if(r&&r.edit)sel.value=String(r.c.seq?r.c.seq.div:16)}
 function drawGrid(i,g){g=g||$(`canvas.sqgrid[data-i="${i}"]`);if(!g)return;const r=SQ.refs[i],{div,ev}=refEvents(SQ.refs,i),x=g.getContext('2d'),cw=SQ.cw*2,rh=SQ.rh*2,beat=div/song().beats;
@@ -978,12 +986,12 @@ const A={
  ordEditLabel:async d=>{const it=song().order[+d.i];const t=await ask('区切りラベル',it.text);if(t!=null){it.text=t;touch();render()}},
  ordBulk:async()=>{const t=await ask('まとめて入力','','切り抜きの名前をスペース区切りで。「A」と書くと A-1, A-2… をまとめて追加。[ ] で囲むと区切りラベル。\n例：Intro① [2回目] Intro② A B');if(!t)return;const{out,miss}=parseBulk(t);if(out.length)insertOrder(out);render();if(miss.length)sheet('見つからなかった名前',[],`<p>${esc(miss.join('、'))}</p>`);else toast(`${out.length}件追加`)},
  ordClear:async()=>{if(await confirmD('演奏順をすべて消します。','全消去',true)){song().order=[];S.orderSel=null;touch();render()}},
- play:async()=>{await saveNow();S.view='play';render()},
+ play:async()=>{if(S.tab==='score'&&S.view==='song'&&!song().engrave){song().engrave=true;touch()}await saveNow();S.view='play';render()},
  pdf:()=>exportPDF(),
  exportMenu:()=>sheet('出力',[{label:'PDF（譜面）',fn:()=>exportPDF()},{label:'MIDI（入力したドラム）',fn:()=>exportMIDI()}]),
  seqOpen:d=>{S.clipId=d.id;SQ.mode='clip';SQ.bar=0;S.view='seq';render()},
  seqAll:()=>{SQ.bar=0;S.tab='midi';render()},
- mkScore:async()=>{const s=song();if(!s.order.some(o=>o.t==='c'&&hasSeq(clipById(o.clip))))return toast('先に音符を入力するか、「全部を自動読み取り」を押してください',2500);sqPlayStop();s.engrave=true;touch();await A.play();toast('音符から譜面を描きました。「MIDI譜」で写真に戻せます',3000)},
+ scGo:(d,t,e)=>{const r=t.getBoundingClientRect(),n=+d.n;SQ.bar=+d.b+Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n)));S.tab='midi';S.sqTo=true;render()},
  exportMidi:()=>{sqPlayStop();saveNow();exportMIDI()},
  sqBack:async()=>{sqPlayStop();await saveNow();S.view='song';S.tab=SQ.mode==='song'?'order':'clips';render()},
  sqPlay:()=>{if(SQ.playing)sqPlayStop();else sqPlayStart()},
