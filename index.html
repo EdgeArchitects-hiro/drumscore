@@ -308,14 +308,20 @@ function vScan(){const p=pageById(S.pageId);const sc=p.scan||{};
 const SIM={simile:1,simile2:2,simile4:4};
 function simSide(r){const k=Math.round(r.bars/r.grp);return r.grp===1?(r.bars>1?`×${r.bars}`:''):k>1?`×${k}（計${r.bars}小節）`:''}
 function simLabel(r){const k=Math.round(r.bars/r.grp);return r.grp===1?`前の小節と同じ（${r.bars}小節）`:k>1?`${r.grp}小節同じ ×${k}（計${r.bars}小節）`:`${r.grp}小節同じ`}
-function rowsOf(s){const per=s.perLine??4;const rows=[];let cur=null;const flush=()=>{if(cur){rows.push(cur);cur=null}};
- s.order.forEach(it=>{if(it.t==='l'){flush();rows.push({t:'l',text:it.text});return}const c=clipById(it.clip);if(!c)return;
-  const g=c.gen&&SIM[c.gen.k];if(g){flush();const last=rows[rows.length-1];if(last&&last.sim&&last.grp===g){last.bars+=c.bars;last.names.push(c.name)}else rows.push({t:'r',sim:true,grp:g,bars:c.bars,names:[c.name],items:[]});return}
-  if(!per||c.bars>=per){flush();rows.push({t:'r',items:[{c}],bars:c.bars});return}
-  if(cur&&cur.bars+c.bars>per+1e-6)flush();if(!cur)cur={t:'r',items:[],bars:0};cur.items.push({c});cur.bars+=c.bars;if(cur.bars>=per-1e-6)flush()});
+function rowsOf(s){const per=s.perLine??4;const seq=[];
+ s.order.forEach(it=>{if(it.t==='l'){seq.push({t:'l',text:it.text});return}const c=clipById(it.clip);if(!c)return;
+  const g=c.gen&&SIM[c.gen.k],last=seq[seq.length-1];
+  if(g){if(last&&last.sim&&last.grp===g){last.bars+=c.bars;last.names.push(c.name)}else seq.push({sim:true,grp:g,bars:c.bars,names:[c.name]});return}
+  seq.push({c,bars:c.bars})});
+ const rows=[];let cur=null;const flush=()=>{if(cur){rows.push(cur);cur=null}};
+ for(const it of seq){if(it.t==='l'){flush();rows.push(it);continue}
+  if(!per||it.bars>=per-1e-6){flush();rows.push({t:'r',items:[it],bars:it.bars});continue}
+  if(cur&&cur.bars+it.bars>per+1e-6)flush();if(!cur)cur={t:'r',items:[],bars:0};cur.items.push(it);cur.bars+=it.bars;if(cur.bars>=per-1e-6)flush()}
  flush();return rows}
+const pctOf=(s,it)=>{const per=s.perLine??4;return !per||it.bars>=per?100:+(it.bars/per*100).toFixed(4)};
+const simName=r=>r.names[0]+(r.names.length>1?'〜'+r.names[r.names.length-1]:'');
 function simSVG(grp){const two=grp>1,d=two?7:0;return `<svg class=simsign viewBox="0 0 60 56" aria-hidden="true">${(two?[-d,d]:[0]).map(o=>`<line x1="${30+o-10}" y1="42" x2="${30+o+10}" y2="22" stroke="#000" stroke-width="5"/>`).join('')}<circle cx="${30-13-d}" cy="26" r="2.6"/><circle cx="${30+13+d}" cy="38" r="2.6"/>${two?`<text x="30" y="13" text-anchor="middle" font-size="13" font-weight="700">${grp}</text>`:''}</svg>`}
-function simHTML(r){return `<div class=sim><div class=simstaff></div>${simSVG(r.grp)}${simSide(r)?`<span class=simtxt>${esc(simSide(r))}</span>`:''}</div>`}
+function simHTML(r,pct=100){return `<div class=sim style="width:${pct}%;flex:none"><div class=simstaff></div>${simSVG(r.grp)}${simSide(r)?`<span class=simtxt>${esc(simSide(r))}</span>`:''}</div>`}
 /* same row drawn for the PDF (h = 56 units, scaled) */
 function drawSimRow(x,X,Y,W,H,r){const k=H/56;x.save();x.fillStyle='#fff';x.fillRect(X,Y,W,H);x.strokeStyle='#000';x.fillStyle='#000';x.lineWidth=1.5*k;
  for(let i=0;i<5;i++){const yy=Y+(16+i*8)*k;x.beginPath();x.moveTo(X,yy);x.lineTo(X+W,yy);x.stroke()}for(const xx of [X+.75*k,X+W-.75*k]){x.beginPath();x.moveTo(xx,Y+16*k);x.lineTo(xx,Y+48*k);x.stroke()}
@@ -324,7 +330,7 @@ function drawSimRow(x,X,Y,W,H,r){const k=H/56;x.save();x.fillStyle='#fff';x.fill
  const t=simSide(r);if(t){x.textAlign='left';x.textBaseline='middle';x.font=`700 ${16*k}px -apple-system,"Hiragino Sans",sans-serif`;const tx=cx+36*k,tw=x.measureText(t).width;x.fillStyle='#fff';x.fillRect(tx,Y+22*k,tw+12*k,20*k);x.fillStyle='#000';x.fillText(t,tx+6*k,Y+32*k)}x.restore()}
 const itemPct=(s,c)=>{const per=s.perLine??4;return !per||c.bars>=per?100:+(c.bars/per*100).toFixed(4)};
 function vPlay(){const s=song();
- return `<div class=play id=play><div class=pscroll id=pscroll><div class=ptop id=ptop>${esc(s.name)}　♩=${s.bpm}</div><div id=pcontent>${(P.rowsAll=rowsOf(s)).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:r.sim?`<div class="prow simrow">${simHTML(r)}</div>`:`<div class=prow>${r.items.map(({c})=>`<img class=pimg data-clip=${c.id} style="width:${itemPct(s,c)}%" alt="">`).join('')}</div>`).join('')}</div><div class=pbot></div></div>
+ return `<div class=play id=play><div class=pscroll id=pscroll><div class=ptop id=ptop>${esc(s.name)}　♩=${s.bpm}</div><div id=pcontent>${(P.rowsAll=rowsOf(s)).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>it.sim?simHTML(it,pctOf(s,it)):`<img class=pimg data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`).join('')}</div>`).join('')}</div><div class=pbot></div></div>
  <div class=rline></div>
  <div class=pctl id=pctl><button data-act=plClose>✕</button><button class=pri data-act=plToggle id=plbtn>▶</button><span class=bpm><button data-act=bpmM>−</button><b id=plbpm data-act=bpmSet>${s.bpm}</b><button data-act=bpmP>＋</button></span><button data-act=plTop>⇤</button><button data-act=plVo class="${s.showExtra?'on':''}">Vo</button><span id=plinfo></span></div></div>`}
 
@@ -489,7 +495,7 @@ function mountPlay(){const sc=$('#pscroll');P.sc=sc;P.run=false;layoutPlay();
  sc.addEventListener('click',e=>{if(e.target.closest('.pctl'))return;$('#pctl').classList.toggle('hide')});
  wakeOn();showInfo()}
 function layoutPlay(keep){const sc=P.sc;if(!sc)return;P.R=sc.clientHeight*.25;$('#ptop').style.height=P.R+'px';const s=song();const rows=$$('#pcontent .prow'),rd=(P.rowsAll||[]).filter(r=>r.t==='r');P.segs=[];let b=0;
- rows.forEach((el,k)=>{const y=el.offsetTop,end=k<rows.length-1?rows[k+1].offsetTop:y+el.offsetHeight;const r=rd[k];if(!r)return;const beats=Math.max(.25,r.bars)*s.beats;P.segs.push({y,end:Math.max(end,y+1),b0:b,beats,items:r.sim?[{name:r.names[0]+(r.names.length>1?'〜'+r.names[r.names.length-1]:''),bars:r.bars}]:r.items.map(({c})=>({name:c.name,bars:c.bars}))});b+=beats});P.total=b;
+ rows.forEach((el,k)=>{const y=el.offsetTop,end=k<rows.length-1?rows[k+1].offsetTop:y+el.offsetHeight;const r=rd[k];if(!r)return;const beats=Math.max(.25,r.bars)*s.beats;P.segs.push({y,end:Math.max(end,y+1),b0:b,beats,items:r.items.map(it=>it.sim?{name:simName(it),bars:it.bars}:{name:it.c.name,bars:it.bars})});b+=beats});P.total=b;
  if(keep&&P.run){sc.scrollTop=Math.round(posOf(P.b));P.set=sc.scrollTop}}
 function posOf(b){const g=P.segs;if(!g.length)return 0;let y;if(b<0)y=g[0].y+b*(g[0].end-g[0].y)/g[0].beats;else if(b>=P.total)y=g[g.length-1].end;else{const s=g.find(s=>b<s.b0+s.beats);y=s.y+(b-s.b0)/s.beats*(s.end-s.y)}return y-P.R}
 function beatOf(st){const g=P.segs;if(!g.length)return 0;const y=st+P.R;if(y<g[0].y)return(y-g[0].y)/(g[0].end-g[0].y)*g[0].beats;for(const s of g)if(y<s.end)return s.b0+(y-s.y)/(s.end-s.y)*s.beats;return P.total}
@@ -522,8 +528,7 @@ async function buildPDF(){const s=song();const W=1240,H=1754,M=60,CW=W-M*2;const
  const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);y=M;pages.push(c)};
  newPage();x.fillStyle='#1b1f24';x.font=font(34,1);x.fillText(s.name,M,y+34);x.font=font(20);x.fillStyle='#6b7078';x.fillText(`♩=${s.bpm}　${totalBars()}小節`,M,y+66);y+=92;
  for(const it of rowsOf(s)){if(it.t==='l'){if(y+44>H-M-30)newPage();x.fillStyle='#fff3bf';x.fillRect(M,y,CW,40);x.fillStyle='#5c3c00';x.font=font(22,1);x.fillText(it.text,M+12,y+28);y+=46;continue}
-  if(it.sim){const rh=100;if(y+rh>H-M-30)newPage();drawSimRow(x,M,y,CW,rh,it);y+=rh+10;continue}
-  const parts=[];for(const {c:cl} of it.items){const cc=await clipCanvas(cl);const w=Math.round(CW*itemPct(s,cl)/100);parts.push({cc,w,h:Math.round(cc.height*w/cc.width)})}
+  const parts=[];for(const pi of it.items){const w=Math.round(CW*pctOf(s,pi)/100);if(pi.sim){const cc=document.createElement('canvas');cc.width=w;cc.height=100;drawSimRow(cc.getContext('2d'),0,0,w,100,pi);parts.push({cc,w,h:100});continue}const cl=pi.c;const cc=await clipCanvas(cl);parts.push({cc,w,h:Math.round(cc.height*w/cc.width)})}
   let rh=Math.max(...parts.map(p=>p.h));const lim=H-2*M-30;let k=rh>lim?lim/rh:1;rh=Math.round(rh*k);if(y+rh>H-M-30)newPage();let xx=M;for(const p of parts){const w=Math.round(p.w*k),h=Math.round(p.h*k);x.drawImage(p.cc,xx,y+(rh-h)/2,w,h);xx+=w}y+=rh+10}
  const out=[];for(let i=0;i<pages.length;i++){const pc=pages[i].getContext('2d');pc.fillStyle='#999';pc.font=font(18);pc.textAlign='center';pc.fillText(`${i+1} / ${pages.length}`,W/2,H-28);const b=await toBlob(pages[i],.88);out.push({w:W,h:H,jpg:new Uint8Array(await b.arrayBuffer())})}
  return{bytes:pdfBytes(out),previews:pages}}
