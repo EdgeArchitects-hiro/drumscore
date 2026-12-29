@@ -113,6 +113,25 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
  .edwrap{flex-direction:row}
  .edtools{width:300px;max-height:none;min-height:0;padding-bottom:calc(var(--sb) + 8px)}
 }
+/* drum input */
+.sqtool{display:flex;gap:6px;padding:8px calc(var(--sr) + 8px) 8px calc(var(--sl) + 8px);overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);flex:none}
+.sqtool button,.sqtool select{flex:none}
+.sqwrap{flex:1;display:flex;min-height:0;overflow-y:auto;background:#fff;align-items:flex-start}
+.sqlab{flex:none;width:76px;border-right:1px solid var(--line);background:#fff}
+.sqimgsp{height:92px}
+.sqlb{height:26px;font-size:11px;display:flex;align-items:center;padding-left:6px;border-bottom:1px solid #eee;white-space:nowrap}
+.sqscroll{flex:1;overflow-x:auto;position:relative;display:flex;align-items:flex-start}
+.sqbar{flex:none;border-right:2px solid #495057}
+.sqhead{height:22px;font-size:12px;padding-left:6px;background:#f1f3f5;line-height:22px}
+.sqbar.sel .sqhead{background:var(--sel);color:#fff}
+.sqimg{display:block;width:100%;height:70px}
+.sqrow{display:flex;height:26px;border-bottom:1px solid #eee}
+.sqc{flex:none;width:26px;height:25px;border-left:1px solid #f1f3f5;position:relative}
+.sqc.bt{border-left:1px solid #adb5bd}
+.sqc.on::after,.sqc.ac::after,.sqc.gh::after{content:'';position:absolute;inset:6px;border-radius:50%;background:#1b1f24}
+.sqc.ac::after{inset:3px;background:var(--acc)}
+.sqc.gh::after{inset:7px;background:transparent;border:2px solid #868e96}
+.sqph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);display:none;pointer-events:none}
 /* play */
 .play{position:fixed;top:0;left:0;right:0;height:var(--h,100vh);background:#fff;z-index:5}
 .pscroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -274,7 +293,7 @@ function vTrash(){const ts=S.songs.filter(s=>s.trashed).sort((a,b)=>b.trashed-a.
  return `<header><button data-act=trashBack>‹ 一覧</button><h1>ゴミ箱</h1></header><div class=main><p class=mut style="margin:0 0 12px">ゴミ箱の曲は、移動してから${TRASH_DAYS}日たつと完全に削除されます。それまでは元に戻せます。</p>${ts.length?`<ul class=list>${ts.map(s=>{const left=Math.max(0,Math.ceil((s.trashed+TRASH_DAYS*DAY-Date.now())/DAY));return `<li class=row><div class="grow left"><b>${esc(s.name)}</b><small>あと${left}日で完全に削除・ページ${s.pages.length}・切り抜き${s.clips.length}</small></div><button class=pri data-act=restore data-id=${s.id}>元に戻す</button><button class=danger data-act=purge data-id=${s.id}>完全に削除</button></li>`}).join('')}</ul>`:'<p class=empty>ゴミ箱は空です。</p>'}</div>`}
 
 function vSong(){const s=song();
- return `<header><button data-act=back>‹ 一覧</button><h1 data-act=rename>${esc(s.name)}</h1><button data-act=pdf>PDF</button><button class=pri data-act=play>▶ 演奏</button></header>
+ return `<header><button data-act=back>‹ 一覧</button><h1 data-act=rename>${esc(s.name)}</h1><button data-act=exportMenu>出力</button><button class=pri data-act=play>▶ 演奏</button></header>
  <div class=tabs>${[['pages','ページ'],['clips','切り抜き'],['order','演奏順']].map(([k,l])=>`<button data-act=tab data-t=${k} class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>
  ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():vOrder()}`}
 
@@ -283,7 +302,7 @@ function vPages(){const s=song();
  <div class=bar><button class=pri data-act=addLib>写真を選ぶ</button><button data-act=addCam>カメラで撮る</button>${s.pages.length?'<button data-act=bwAll>全部白黒</button>':''}</div>`}
 
 function vClips(){const s=song();
- return `<div class=main>${s.clips.length?`<ul class=list>${clipsSorted().map(c=>`<li class="row col"><img class=cprev data-clip=${c.id} alt=""><div class=rowb><b class=grow>${esc(c.name)}<small>${c.bars}小節${c.gen?'・清書: '+GEN.find(g=>g[0]===c.gen.k)[1]:''}${c.parts.length>1?`・追加の段${c.parts.length-1}`:''}</small></b><button data-act=clipEdit data-id=${c.id}>編集</button><button class=pri data-act=clipAdd data-id=${c.id}>＋演奏順</button></div></li>`).join('')}</ul>`:'<p class=empty>まだ切り抜きがありません。<br>「ページ」タブで写真をタップし、ドラムの段を指でなぞって囲んでください。</p>'}</div>`}
+ return `<div class=main>${s.clips.length?`<ul class=list>${clipsSorted().map(c=>`<li class="row col"><img class=cprev data-clip=${c.id} alt=""><div class=rowb><b class=grow>${esc(c.name)}<small>${c.bars}小節${c.gen?'・清書: '+GEN.find(g=>g[0]===c.gen.k)[1]:''}${c.parts.length>1?`・追加の段${c.parts.length-1}`:''}</small></b>${c.gen?'':`<button data-act=seqOpen data-id=${c.id}>${hasSeq(c)?'入力済':'入力'}</button>`}<button data-act=clipEdit data-id=${c.id}>編集</button><button class=pri data-act=clipAdd data-id=${c.id}>＋演奏順</button></div></li>`).join('')}</ul>`:'<p class=empty>まだ切り抜きがありません。<br>「ページ」タブで写真をタップし、ドラムの段を指でなぞって囲んでください。</p>'}</div>`}
 
 function vOrder(){const s=song();const bars=totalBars();let n=0;
  return `<div class=main>
@@ -342,12 +361,13 @@ const itemPct=(s,c)=>{const per=s.perLine??4;return !per||c.bars>=per?100:+(c.ba
 function vPlay(){const s=song();
  return `<div class=play id=play><div class=pscroll id=pscroll><div class=ptop id=ptop>${esc(s.name)}　♩=${s.bpm}</div><div id=pcontent>${(P.rowsAll=rowsOf(s)).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>it.sim?simHTML(it,pctOf(s,it)):it.rest?restHTML(it,pctOf(s,it)):`<img class=pimg data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`).join('')}</div>`).join('')}</div><div class=pbot></div></div>
  <div class=rline></div>
- <div class=pctl id=pctl><button data-act=plClose>✕</button><button class=pri data-act=plToggle id=plbtn>▶</button><span class=bpm><button data-act=bpmM>−</button><b id=plbpm data-act=bpmSet>${s.bpm}</b><button data-act=bpmP>＋</button></span><button data-act=plTop>⇤</button><button data-act=plVo class="${s.showExtra?'on':''}">Vo</button><span id=plinfo></span></div></div>`}
+ <div class=pctl id=pctl><button data-act=plClose>✕</button><button class=pri data-act=plToggle id=plbtn>▶</button><span class=bpm><button data-act=bpmM>−</button><b id=plbpm data-act=bpmSet>${s.bpm}</b><button data-act=bpmP>＋</button></span><button data-act=plTop>⇤</button><button data-act=plVo class="${s.showExtra?'on':''}">Vo</button><button data-act=plSnd class="${S.snd?'on':''}">♪</button><span id=plinfo></span></div></div>`}
 
 /* ---------- render ---------- */
 function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');const st=m&&render.key===key?m.scrollTop:0;
  if(S.view!=='play')stopPlay(true);
- app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():S.view==='trash'?vTrash():vPlay();
+ if(S.view!=='seq'&&SQ.playing)sqPlayStop();
+ app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():S.view==='trash'?vTrash():S.view==='seq'?vSeq():vPlay();
  render.key=key;const m2=$('.main');if(m2){m2.scrollTop=S.scrollEnd?1e9:st;S.scrollEnd=false}
  fillImages(app);
  if(S.view==='home')storInfo();
@@ -355,6 +375,7 @@ function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');
  if(S.view==='song'&&S.tab==='order'&&$('#sortorder'))sortable($('#sortorder'),false,(a,b)=>{const o=song().order;o.splice(b,0,o.splice(a,1)[0]);S.orderSel=null;touch();render()});
  if(S.view==='editor')mountEditor();
  if(S.view==='scan')mountScan();
+ if(S.view==='seq')mountSeq();
  if(S.view==='play')mountPlay()}
 async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ドライブ同期しておくと安心です）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
 
@@ -511,11 +532,11 @@ function posOf(b){const g=P.segs;if(!g.length)return 0;let y;if(b<0)y=g[0].y+b*(
 function beatOf(st){const g=P.segs;if(!g.length)return 0;const y=st+P.R;if(y<g[0].y)return(y-g[0].y)/(g[0].end-g[0].y)*g[0].beats;for(const s of g)if(y<s.end)return s.b0+(y-s.y)/(s.end-s.y)*s.beats;return P.total}
 function showInfo(){const el=$('#plinfo');if(!el)return;const b=P.run?P.b:beatOf(P.sc.scrollTop);const s=P.segs.find(x=>b<x.b0+x.beats);if(!s){el.textContent=P.segs.length?'終わり':'演奏順が空です';return}let o=Math.max(0,(b-s.b0)/song().beats),it=s.items[s.items.length-1];for(const x of s.items){if(o<x.bars){it=x;break}o-=x.bars}const bar=b<s.b0?0:Math.floor(o)+1;el.textContent=`${it.name}　${bar>0?bar+'/'+it.bars+'小節':'準備'}`}
 function tick(ts){if(!P.run)return;const dt=P.last?Math.min(.1,(ts-P.last)/1000):0;P.last=ts;const sc=P.sc;
- if(P.touching||Math.abs(sc.scrollTop-P.set)>3)P.b=beatOf(sc.scrollTop);else P.b+=dt*song().bpm/60;
+ if(P.touching||Math.abs(sc.scrollTop-P.set)>3){P.b=beatOf(sc.scrollTop);if(AU.on){AU.from=Math.max(0,P.b);auStart(P.alist,Math.max(0,P.b),song().bpm)}}else if(AU.on&&P.b>=0)P.b=auBeat();else P.b+=dt*song().bpm/60;
  if(P.b>=P.total){stopPlay();showInfo();return}
  if(!P.touching){sc.scrollTop=Math.round(posOf(P.b))}P.set=sc.scrollTop;showInfo();P.raf=requestAnimationFrame(tick)}
-function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
-function stopPlay(silent){P.run=false;cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
+function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;if(S.snd){P.alist=flatEvents(songTimeline(song()).bars,song().beats);auStart(P.alist,Math.max(0,P.b),song().bpm)}$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
+function stopPlay(silent){P.run=false;auStop();cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
 const setH=()=>document.documentElement.style.setProperty('--h',innerHeight+'px');setH();setTimeout(setH,300);
 addEventListener('orientationchange',()=>setTimeout(setH,300));
 addEventListener('resize',()=>{setH();if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
@@ -622,6 +643,136 @@ async function syncAll(){if(G.busy||!gOk()||(S.view!=='home'&&S.view!=='trash'))
  catch(e){G.msg='同期できませんでした（'+whyMsg(e)+'）'}
  G.busy=false;if(S.view==='home'||S.view==='trash')render()}
 
+/* ---------- drum input: grid data, playback, MIDI, recognition ---------- */
+/* rows top→bottom as on a drum staff; n = General MIDI drum note */
+const INST=[['CY','クラッシュ',49],['RD','ライド',51],['HO','HHオープン',46],['HH','ハイハット',42],['T1','タム1',50],['T2','タム2',47],['SD','スネア',38],['FT','フロアタム',43],['BD','バスドラ',36],['HP','HHペダル',44]];
+const GM=Object.fromEntries(INST.map(([k,,n])=>[k,n]));
+const DIVS=[[16,'16分'],[8,'8分'],[12,'8分3連'],[24,'16分3連'],[32,'32分']];
+const hasSeq=c=>!!(c&&c.seq&&Object.keys(c.seq.ev||{}).length);
+/* whole song as bars of events [pos 0..1, inst, vel]; repeat signs copy earlier bars, rests and un-entered clips are silent */
+function songTimeline(s){const out=[];let missing=0;
+ for(const it of s.order){if(it.t!=='c')continue;const c=clipById(it.clip);if(!c)continue;const n=Math.max(1,Math.round(c.bars));const k=c.gen&&SIM[c.gen.k];
+  if(k){for(let i=0;i<n;i++){const src=out[out.length-k];out.push({ev:src?src.ev:[]})}continue}
+  if(c.seq&&c.seq.ev){const bars=Array.from({length:n},()=>({ev:[]}));for(const [key,v] of Object.entries(c.seq.ev)){const [b,st,ins]=key.split('_');if(bars[+b])bars[+b].ev.push([+st/c.seq.div,ins,v])}out.push(...bars);if(!hasSeq(c)&&!c.gen)missing++;continue}
+  if(!c.gen)missing++;for(let i=0;i<n;i++)out.push({ev:[]})}
+ return{bars:out,missing}}
+function flatEvents(bars,beats){const ev=[];bars.forEach((b,i)=>{for(const [p,ins,v] of b.ev)ev.push([(i+p)*beats,ins,v])});return ev.sort((a,b)=>a[0]-b[0])}
+
+/* --- sound: small synthesized kit, nothing loaded from outside --- */
+const AU={ctx:null,on:false,list:[],idx:0,b0:0,t0:0,bpm:120,timer:0,loop:0};
+function auCtx(){if(!AU.ctx){const C=window.AudioContext||window.webkitAudioContext;AU.ctx=new C();const sr=AU.ctx.sampleRate,buf=AU.ctx.createBuffer(1,sr,sr),d=buf.getChannelData(0);for(let i=0;i<sr;i++)d[i]=Math.random()*2-1;AU.noise=buf;AU.out=AU.ctx.createGain();AU.out.gain.value=.8;AU.out.connect(AU.ctx.destination)}if(AU.ctx.state==='suspended')AU.ctx.resume();return AU.ctx}
+function hit(ins,t,v){const c=AU.ctx,o=AU.out,g0=Math.min(1.3,v);
+ const env=(node,peak,dec)=>{const g=c.createGain();g.gain.setValueAtTime(peak*g0,t);g.gain.exponentialRampToValueAtTime(.001,t+dec);node.connect(g);g.connect(o);return g};
+ const noise=(type,f,peak,dec,q)=>{const s=c.createBufferSource();s.buffer=AU.noise;const fl=c.createBiquadFilter();fl.type=type;fl.frequency.value=f;if(q)fl.Q.value=q;s.connect(fl);env(fl,peak,dec);s.start(t);s.stop(t+dec+.05)};
+ const tone=(f0,f1,peak,dec,type='sine')=>{const s=c.createOscillator();s.type=type;s.frequency.setValueAtTime(f0,t);s.frequency.exponentialRampToValueAtTime(f1,t+dec*.8);env(s,peak,dec);s.start(t);s.stop(t+dec+.05)};
+ if(ins==='BD')tone(130,45,1.1,.28);
+ else if(ins==='SD'){noise('highpass',1200,.7,.18);tone(200,150,.4,.1,'triangle')}
+ else if(ins==='HH')noise('highpass',7500,.35,.05);
+ else if(ins==='HO')noise('highpass',7000,.3,.35);
+ else if(ins==='HP')noise('highpass',6000,.22,.04);
+ else if(ins==='CY')noise('highpass',4500,.4,1.3);
+ else if(ins==='RD'){noise('bandpass',6500,.22,.6,1.5);tone(3200,3000,.06,.4)}
+ else if(ins==='T1')tone(300,200,.8,.3);
+ else if(ins==='T2')tone(220,150,.8,.34);
+ else if(ins==='FT')tone(150,95,.9,.4)}
+const auBeat=()=>AU.b0+(AU.ctx.currentTime-AU.t0)*AU.bpm/60;
+function auSchedule(){if(!AU.on)return;const ahead=auBeat()+.15*AU.bpm/60;
+ while(true){let e=AU.list[AU.idx];if(!e){if(!AU.loop)break;AU.idx=0;AU.base=(AU.base||0)+AU.loop;continue}const b=e[0]+(AU.base||0);if(b>ahead)break;if(b>=AU.from-1e-6)hit(e[1],AU.t0+(b-AU.b0)*60/AU.bpm,e[2]);AU.idx++}}
+function auStart(list,fromBeat,bpm,loop=0){auStop();const c=auCtx();AU.list=list;AU.bpm=bpm;AU.loop=loop;AU.base=0;AU.from=fromBeat;
+ if(loop&&fromBeat>=loop)fromBeat%=loop;AU.idx=list.findIndex(e=>e[0]>=fromBeat-1e-6);if(AU.idx<0)AU.idx=list.length;AU.b0=fromBeat;AU.t0=c.currentTime+.05;AU.from=fromBeat;AU.on=true;auSchedule();AU.timer=setInterval(auSchedule,25)}
+function auStop(){AU.on=false;clearInterval(AU.timer)}
+function auTempo(bpm){if(!AU.on){AU.bpm=bpm;return}const b=auBeat(),now=AU.ctx.currentTime;AU.b0=b;AU.t0=now;AU.bpm=bpm}
+
+/* --- MIDI (format 0, one drum track on channel 10) --- */
+function midiBytes(s){const{bars}=songTimeline(s),PPQ=480,ev=[];
+ bars.forEach((bar,i)=>{for(const [p,ins,v] of bar.ev){const t=Math.round((i+p)*s.beats*PPQ);ev.push([t,1,GM[ins],Math.max(1,Math.min(127,Math.round(92*v)))],[t+Math.round(PPQ/8),0,GM[ins],0])}});
+ ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const tr=[];const vl=n=>{const o=[n&127];while(n>>=7)o.unshift((n&127)|128);return o};
+ const mpq=Math.round(6e7/s.bpm);tr.push(0,0xFF,0x51,3,mpq>>16&255,mpq>>8&255,mpq&255,0,0xFF,0x58,4,s.beats,2,24,8);
+ let last=0;for(const [t,on,n,v] of ev){tr.push(...vl(t-last),on?0x99:0x89,n,v);last=t}
+ tr.push(...vl(Math.max(0,bars.length*s.beats*PPQ-last)),0xFF,0x2F,0);
+ const hd=[0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,PPQ>>8,PPQ&255],L=tr.length;
+ return new Uint8Array([...hd,0x4D,0x54,0x72,0x6B,L>>>24&255,L>>16&255,L>>8&255,L&255,...tr])}
+function exportMIDI(){const s=song();const{bars,missing}=songTimeline(s);if(!bars.some(b=>b.ev.length))return sheet('まだ音符が入力されていません',[],'<p>「切り抜き」タブの「入力」から、切り抜きごとにドラムを入力するか「自動読み取り」を使ってください。</p>');
+ const file=new File([midiBytes(s)],safeName(s.name)+'.mid',{type:'audio/midi'});const url=URL.createObjectURL(file);
+ sheet('ドラムのMIDIができました',[{label:'共有・保存',cls:'pri',fn:()=>shareFile(file,url)}],`<p class=mut>演奏順どおりに、繰り返し記号を展開した ${bars.length}小節・BPM ${s.bpm} のMIDIです（GMドラム配列）。${missing?`<br>入力していない切り抜きが${missing}個あり、その部分は無音です。`:''}</p>`)}
+
+/* --- recognition: staff lines → barlines → note heads → grid --- */
+async function partCanvas(c){return clipCanvas({...c,gen:null,parts:[c.parts[0]]})}
+function omr(cv,bars,div){const W=cv.width,H=cv.height,src=cv.getContext('2d').getImageData(0,0,W,H).data,N=W*H;
+ const lum=new Uint8Array(N),hist=new Array(256).fill(0);for(let i=0;i<N;i++){const v=(src[i*4]*.299+src[i*4+1]*.587+src[i*4+2]*.114)|0;lum[i]=v;hist[v]++}
+ let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=N-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=t}}
+ const g=new Uint8Array(N);for(let i=0;i<N;i++)g[i]=lum[i]<=th?1:0;
+ const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H?g[y*W+x]:0;
+ /* staff lines: rows that are dark across most of the width */
+ const row=new Float32Array(H);for(let y=0;y<H;y++){let n=0;for(let x=0;x<W;x++)n+=g[y*W+x];row[y]=n/W}
+ const runs=[];for(let y=0;y<H;y++)if(row[y]>.4){if(runs.length&&runs[runs.length-1].b===y-1){const r=runs[runs.length-1];r.b=y;r.s+=row[y]}else runs.push({a:y,b:y,s:row[y]})}
+ const ls=runs.map(r=>({y:(r.a+r.b)/2,t:r.b-r.a+1,s:r.s}));if(ls.length<5)return null;
+ let pick=null;for(let i=0;i+5<=ls.length;i++){const q=ls.slice(i,i+5),gaps=q.slice(1).map((l,j)=>l.y-q[j].y),mn=Math.min(...gaps),mx=Math.max(...gaps);if(mn<3||mx/mn>1.3)continue;const sc=q.reduce((a,l)=>a+l.s,0);if(!pick||sc>pick.sc)pick={q,sc}}
+ if(!pick)return null;const L=pick.q,y1=L[0].y,y5=L[4].y,d=(y5-y1)/4;
+ /* remove the lines where nothing crosses them */
+ for(const l of L){const a=Math.round(l.y-l.t/2-.5),b=Math.round(l.y+l.t/2+.5);for(let x=0;x<W;x++){if(!at(x,a-1)&&!at(x,b+1))for(let y=a;y<=b;y++)if(y>=0&&y<H)g[y*W+x]=0}}
+ /* horizontal extent of the staff */
+ const midRow=Math.round(L[2].y);let xL=0,xR=W-1;for(let x=0;x<W;x++)if(row[midRow]>.4&&lum[midRow*W+x]<=th){xL=x;break}for(let x=W-1;x>=0;x--)if(lum[midRow*W+x]<=th){xR=x;break}
+ /* barlines: columns dark from the top line to the bottom line and clear just outside */
+ const ya=Math.round(y1),yb=Math.round(y5),span=yb-ya+1,cand=[];
+ for(let x=xL;x<=xR;x++){let n=0;for(let y=ya;y<=yb;y++)n+=at(x,y);if(n<span*.92)continue;let o=0,m=0;for(let y=Math.round(y1-1.6*d);y<=Math.round(y1-.7*d);y++,m++)o+=at(x,y);for(let y=Math.round(y5+.7*d);y<=Math.round(y5+1.6*d);y++,m++)o+=at(x,y);if(o<=m*.25)cand.push(x)}
+ const bl=[];for(const x of cand){const l=bl[bl.length-1];if(l&&x-l.b<=Math.max(2,.9*d)){l.b=x}else bl.push({a:x,b:x})}
+ let xs=bl.map(b=>(b.a+b.b)/2);if(!xs.length||xs[0]>xL+2*d)xs.unshift(xL);if(xs[xs.length-1]<xR-2*d)xs.push(xR);
+ let segs=[];for(let i=0;i+1<xs.length;i++)if(xs[i+1]-xs[i]>2*d)segs.push([xs[i],xs[i+1]]);
+ if(segs.length>bars)segs=segs.slice(segs.length-bars);
+ if(segs.length!==bars){const a=segs.length?segs[0][0]:xL,b=segs.length?segs[segs.length-1][1]:xR;segs=Array.from({length:bars},(_,i)=>[a+(b-a)*i/bars,a+(b-a)*(i+1)/bars])}
+ /* integral image for fast box density */
+ const I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let rs=0;for(let x=0;x<W;x++){rs+=g[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+rs}}
+ const box=(x0,y0,x1,y1)=>{x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(W,Math.round(x1));y1=Math.min(H,Math.round(y1));if(x1<=x0||y1<=y0)return 0;return(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0))};
+ const dots=(x,y,r)=>{let n=0,k=0;for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){n+=at(Math.round(x+i),Math.round(y+j));k++}return n/k};
+ const hits=[];const hw=.62*d,hh=.42*d,rr=Math.max(1,Math.round(d*.08));
+ for(let h=-4;h<=12;h++){const cy=y1+h*d/2;const found=[];
+  for(let x=Math.round(xL+d);x<=xR;x++){
+   const fd=box(x-hw,cy-hh,x+hw,cy+hh);let type=null,score=0;
+   const cor=fd>.72?(dots(x-.47*d,cy-.4*d,rr)+dots(x+.47*d,cy-.4*d,rr)+dots(x-.47*d,cy+.4*d,rr)+dots(x+.47*d,cy+.4*d,rr))/4:1;
+   if(fd>.72&&cor<.5&&dots(x,cy,rr)>.7&&dots(x-.35*d,cy,rr)>.6&&dots(x+.35*d,cy,rr)>.6){type='f';score=fd}
+   if(!type){let s1=0,s2=0;const K=7;for(let k=0;k<K;k++){const f=k/(K-1)-.5;s1+=dots(x+f*.9*d,cy+f*.9*d,rr);s2+=dots(x+f*.9*d,cy-f*.9*d,rr)}s1/=K;s2/=K;
+    const edge=(dots(x-.5*d,cy,rr)+dots(x,cy-.5*d,rr)+dots(x,cy+.5*d,rr))/3;
+    const vert=(dots(x-.3*d,cy-.8*d,rr)+dots(x-.3*d,cy+.8*d,rr)+dots(x+.3*d,cy-.8*d,rr)+dots(x+.3*d,cy+.8*d,rr))/4;
+    if(s1>.62&&s2>.62&&edge<.4&&fd<.82&&vert<.5){type='x';score=(s1+s2)/2-edge*.5+.2}}
+   if(type)found.push({x,h,type,score})}
+  /* keep the best in each cluster along x */
+  found.sort((a,b)=>b.score-a.score);const acc=[];for(const f of found)if(!acc.some(a=>Math.abs(a.x-f.x)<.85*d))acc.push(f);hits.push(...acc)}
+ /* a head sitting between two positions is found twice: keep the stronger */
+ hits.sort((a,b)=>b.score-a.score);const keep=[];for(const hd of hits)if(!keep.some(k=>Math.abs(k.x-hd.x)<.7*d&&Math.abs(k.h-hd.h)<=1))keep.push(hd);
+ const inst=(h,t)=>t==='x'?(h<=-3?'CY':h===-2?'CY':h===-1?'HH':h===0?'RD':h>=9?'HP':h===3?'SD':'HH'):(h<=1?'T1':h<=2?'T2':h<=3?'SD':h<=5?'FT':h<=8?'BD':'BD');
+ const ow=segs.length>1?segs.slice(1).reduce((a,s)=>a+s[1]-s[0],0)/(segs.length-1):0;
+ const ev={},disp=[];const range=bi=>{const [a,b]=segs[bi];let xs0=a+.9*d;if(bi===0&&ow&&b-a>ow*1.05){const fh=Math.min(...keep.filter(k=>k.x>=a&&k.x<b).map(k=>k.x));xs0=Math.min(Math.max(xs0,b-ow+.9*d),fh)}return[xs0,b-.5*d]};
+ segs.forEach((_,bi)=>{const [xs0,xe]=range(bi),u=(xe-xs0)/div;disp.push([(xs0-u/2)/W,(xe-u/2)/W])});
+ keep.forEach(hd=>{const bi=segs.findIndex(s=>hd.x>=s[0]&&hd.x<s[1]);if(bi<0)return;const [a,b]=segs[bi];
+  let xs0=a+.9*d;if(bi===0&&ow&&b-a>ow*1.05){const fh=Math.min(...keep.filter(k=>k.x>=a&&k.x<b).map(k=>k.x));xs0=Math.min(Math.max(xs0,b-ow+.9*d),fh)}const xe=b-.5*d;
+  const st=Math.max(0,Math.min(div-1,Math.round((hd.x-xs0)/(xe-xs0)*div)));ev[`${bi}_${st}_${inst(hd.h,hd.type)}`]=1});
+ return{ev,segs:disp,d,heads:keep.length}}
+async function autoRead(c){const cv=await partCanvas(c);const div=(c.seq&&c.seq.div)||16;const r=omr(cv,Math.max(1,Math.round(c.bars)),div);if(!r)return null;c.seq={div,ev:r.ev,segs:r.segs};return r}
+
+/* --- the input screen --- */
+const SQ={bar:0,clip:null,cw:26,copy:null,playing:false,raf:0};
+function vSeq(){const c=clipById(S.clipId);const div=(c.seq&&c.seq.div)||16;
+ return `<header><button data-act=sqBack>‹ 戻る</button><h1>${esc(c.name)} の入力</h1><button class=pri data-act=sqPlay id=sqplay>▶</button></header>
+ <div class=sqtool><button data-act=sqAuto>自動読み取り</button><select id=sqdiv>${DIVS.map(([v,l])=>`<option value=${v} ${v===div?'selected':''}>${l}</option>`).join('')}</select><button data-act=sqCopy>小節コピー</button><button data-act=sqPaste>貼り付け</button><button data-act=sqClear class=danger>小節クリア</button></div>
+ <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
+ <div class=mut style="padding:6px 12px calc(var(--sb) + 8px)">マスをタップ：音符 → アクセント → ゴースト → 消す。小節の番号をタップすると、その小節を選べます（コピー・貼り付け・クリアの対象）。</div>`}
+async function mountSeq(){const c=clipById(S.clipId);SQ.clip=c;if(!c.seq)c.seq={div:16,ev:{}};SQ.cv=await partCanvas(c);drawSeq()}
+function drawSeq(){const c=SQ.clip,div=c.seq.div,n=Math.max(1,Math.round(c.bars)),beat=div/song().beats,cw=SQ.cw,el=$('#sqscroll');if(!el)return;
+ const segs=c.seq.segs&&c.seq.segs.length===n?c.seq.segs:Array.from({length:n},(_,i)=>[i/n,(i+1)/n]);let h='';
+ for(let b=0;b<n;b++){h+=`<div class="sqbar${b===SQ.bar?' sel':''}" style="width:${div*cw}px"><div class=sqhead data-act=sqSel data-b=${b}>${b+1}小節目</div><canvas class=sqimg data-b=${b} width=${div*cw*2} height=140></canvas>`;
+  for(const [k] of INST){h+=`<div class=sqrow>`;for(let s=0;s<div;s++){const v=c.seq.ev[`${b}_${s}_${k}`];h+=`<div class="sqc${s%beat===0?' bt':''}${v?v>1.1?' ac':v<.9?' gh':' on':''}" data-b=${b} data-s=${s} data-k=${k}></div>`}h+=`</div>`}
+  h+=`</div>`}
+ el.innerHTML=h+'<div class=sqph id=sqph></div>';const cv=SQ.cv;
+ for(const im of $$('canvas.sqimg',el)){const b=+im.dataset.b,[a,z]=segs[b],x=im.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,im.width,im.height);if(cv)x.drawImage(cv,a*cv.width,0,(z-a)*cv.width,cv.height,0,0,im.width,im.height)}}
+function sqTap(cell){const c=SQ.clip,key=`${cell.dataset.b}_${cell.dataset.s}_${cell.dataset.k}`,v=c.seq.ev[key];const nv=!v?1:v>1.1?.5:v<.9?0:1.3;
+ if(nv)c.seq.ev[key]=nv;else delete c.seq.ev[key];cell.className='sqc'+(cell.classList.contains('bt')?' bt':'')+(nv?nv>1.1?' ac':nv<.9?' gh':' on':'');touch();if(nv&&AU.ctx){auCtx();hit(cell.dataset.k,AU.ctx.currentTime+.01,nv)}}
+function sqConvert(c,nd){const od=c.seq.div,ev={};for(const [key,v] of Object.entries(c.seq.ev)){const [b,s,k]=key.split('_');const ns=Math.min(nd-1,Math.round(+s*nd/od));ev[`${b}_${ns}_${k}`]=Math.max(ev[`${b}_${ns}_${k}`]||0,v)}c.seq.div=nd;c.seq.ev=ev}
+function sqPlayStop(){SQ.playing=false;auStop();cancelAnimationFrame(SQ.raf);const b=$('#sqplay');if(b)b.textContent='▶';const ph=$('#sqph');if(ph)ph.style.display='none'}
+function sqPlayStart(){const c=SQ.clip,s=song(),n=Math.max(1,Math.round(c.bars));const bars=Array.from({length:n},()=>({ev:[]}));for(const [key,v] of Object.entries(c.seq.ev)){const [b,st,ins]=key.split('_');bars[+b].ev.push([+st/c.seq.div,ins,v])}
+ auStart(flatEvents(bars,s.beats),0,s.bpm,n*s.beats);SQ.playing=true;$('#sqplay').textContent='■';const ph=$('#sqph');
+ const step=()=>{if(!SQ.playing)return;const pos=(auBeat()%(n*s.beats))/s.beats;const bi=Math.floor(pos),w=c.seq.div*SQ.cw;ph.style.display='block';ph.style.left=(bi*w+(pos-bi)*w)+'px';SQ.raf=requestAnimationFrame(step)};step()}
+
 /* ---------- actions ---------- */
 function insertOrder(items){const s=song();const at=S.orderSel==null?s.order.length:S.orderSel+1;s.order.splice(at,0,...items);if(S.orderSel!=null)S.orderSel+=items.length;else S.scrollEnd=true;touch()}
 const clipItem=id=>({id:uid(),t:'c',clip:id});
@@ -666,6 +817,18 @@ const A={
  ordClear:async()=>{if(await confirmD('演奏順をすべて消します。','全消去',true)){song().order=[];S.orderSel=null;touch();render()}},
  play:async()=>{await saveNow();S.view='play';render()},
  pdf:()=>exportPDF(),
+ exportMenu:()=>sheet('出力',[{label:'PDF（譜面）',fn:()=>exportPDF()},{label:'MIDI（入力したドラム）',fn:()=>exportMIDI()}]),
+ seqOpen:d=>{S.clipId=d.id;SQ.bar=0;S.view='seq';render()},
+ sqBack:async()=>{sqPlayStop();await saveNow();S.view='song';S.tab='clips';render()},
+ sqPlay:()=>{if(SQ.playing)sqPlayStop();else sqPlayStart()},
+ sqSel:d=>{SQ.bar=+d.b;$$('.sqbar').forEach((e,i)=>e.classList.toggle('sel',i===SQ.bar))},
+ sqAuto:async()=>{const c=SQ.clip;if(hasSeq(c)&&!await confirmD('入力済みの音符を、自動読み取りの結果で置き換えます。','置き換える',true))return;sqPlayStop();toast('読み取り中…',1500);await new Promise(r=>setTimeout(r,50));
+  let r=null;try{r=await autoRead(c)}catch(e){}if(!r)return sheet('読み取れませんでした',[],'<p>五線が見つかりませんでした。切り抜きの枠がドラムの段（五線）をきちんと囲んでいるか確認するか、スキャン補正で写真をまっすぐにしてから試してください。</p>');
+  touch();drawSeq();sheet(`${r.heads}個の音符を読み取りました`,[],'<p>自動読み取りは下書きです。画像と見比べて、違うところはマスをタップして直してください。<br>音の長さや連符、装飾音は読み取れません。</p>')},
+ sqCopy:()=>{const c=SQ.clip,b=SQ.bar;SQ.copy={div:c.seq.div,list:Object.entries(c.seq.ev).filter(([k])=>k.split('_')[0]==b).map(([k,v])=>{const [,st,ins]=k.split('_');return[+st,ins,v]})};toast(`${b+1}小節目をコピーしました`)},
+ sqPaste:()=>{const c=SQ.clip,b=SQ.bar;if(!SQ.copy)return toast('先に「小節コピー」を押してください');for(const k of Object.keys(c.seq.ev))if(k.split('_')[0]==b)delete c.seq.ev[k];for(const [st,ins,v] of SQ.copy.list){const ns=Math.min(c.seq.div-1,Math.round(st*c.seq.div/SQ.copy.div));c.seq.ev[`${b}_${ns}_${ins}`]=v}touch();drawSeq();toast(`${b+1}小節目に貼り付けました`)},
+ sqClear:()=>{const c=SQ.clip,b=SQ.bar;for(const k of Object.keys(c.seq.ev))if(k.split('_')[0]==b)delete c.seq.ev[k];touch();drawSeq();toast(`${b+1}小節目を消しました`)},
+ plSnd:(d,t)=>{S.snd=!S.snd;t.classList.toggle('on',S.snd);if(S.snd)auCtx();if(P.run){if(S.snd){P.alist=flatEvents(songTimeline(song()).bars,song().beats);auStart(P.alist,Math.max(0,P.b),song().bpm)}else auStop()}toast(S.snd?'ドラムの音を鳴らします（入力した切り抜きのみ）':'音を消しました')},
  edBack:async()=>{await saveNow();S.view='song';S.tab=S.tab==='order'?'order':'pages';E.addPart=false;render()},
  edPrev:()=>{const ps=song().pages;const i=ps.findIndex(p=>p.id===S.pageId);if(i>0){S.pageId=ps[i-1].id;E.sel=null;E.addPart=false;render()}},
  edNext:()=>{const ps=song().pages;const i=ps.findIndex(p=>p.id===S.pageId);if(i<ps.length-1){S.pageId=ps[i+1].id;E.sel=null;E.addPart=false;render()}},
@@ -681,13 +844,13 @@ const A={
  edAddOrder:()=>{const c=selClip();song().order.push(clipItem(c.id));touch();toast(`演奏順の最後に「${c.name}」を追加`)},
  plClose:()=>{stopPlay();wakeOff();S.view='song';render()},
  plToggle:()=>{P.run?stopPlay():startPlay()},
- bpmM:()=>{const s=song();s.bpm=Math.max(20,s.bpm-1);$('#plbpm').textContent=s.bpm;touch()},
- bpmP:()=>{const s=song();s.bpm=Math.min(400,s.bpm+1);$('#plbpm').textContent=s.bpm;touch()},
+ bpmM:()=>{const s=song();s.bpm=Math.max(20,s.bpm-1);$('#plbpm').textContent=s.bpm;auTempo(s.bpm);touch()},
+ bpmP:()=>{const s=song();s.bpm=Math.min(400,s.bpm+1);$('#plbpm').textContent=s.bpm;auTempo(s.bpm);touch()},
  bpmSet:async()=>{const s=song();const v=parseFloat(await ask('BPM',String(s.bpm)));if(v>=20&&v<=400){s.bpm=v;$('#plbpm').textContent=v;touch()}},
  plTop:()=>{P.sc.scrollTop=0;P.set=0;P.b=beatOf(0);showInfo()},
  plVo:()=>{const s=song();s.showExtra=!s.showExtra;touch();const b=P.run?P.b:null;stopPlay(true);render();if(b!=null){requestAnimationFrame(()=>setTimeout(()=>{layoutPlay();P.sc.scrollTop=Math.round(posOf(b));startPlay()},300))}}
 };
-document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f)f(t.dataset,t,e)});
+document.addEventListener('click',e=>{const q=e.target.closest('.sqc');if(q){sqTap(q);return}const t=e.target.closest('[data-act]');if(!t||t.disabled)return;const f=A[t.dataset.act];if(f)f(t.dataset,t,e)});
 document.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;
  if(id==='cname'){const c=selClip();if(c){c.name=v;touch();drawOv()}}
  if(id==='scLv'&&SC.mode==='prev')scPreview();
@@ -698,6 +861,7 @@ document.addEventListener('change',async e=>{const t=e.target,id=t.id;const s=S.
  else if(id==='beats'){const n=parseInt(t.value);if(n>=1&&n<=16){s.beats=n;touch()}render()}
  else if(id==='cgen'){const c=selClip();if(c){c.gen=t.value?{k:t.value,num:!!(c.gen&&c.gen.num)}:null;touch();renderTools()}}
  else if(id==='cnum'){const c=selClip();if(c&&c.gen){c.gen.num=t.checked;touch();renderTools()}}
+ else if(id==='sqdiv'){sqConvert(SQ.clip,+t.value);touch();drawSeq()}
  else if(id==='scFlat'||id==='scBw'){if(SC.mode==='prev')scPreview()}
  else if(id==='perline'){const n=parseInt(t.value);if(n>=0&&n<=16){s.perLine=n;touch()}render()}
  else if(id==='showx'){s.showExtra=t.checked;touch();render()}
@@ -711,7 +875,7 @@ function icon(){try{const c=document.createElement('canvas');c.width=c.height=18
 /* ---------- start ---------- */
 (async()=>{try{if(navigator.storage&&navigator.storage.persist&&!(await navigator.storage.persisted()))await navigator.storage.persist()}catch(e){}
  icon();initGIS();try{await loadSongs()}catch(e){$('#app').innerHTML='<p class=empty>この環境では端末内に保存できません。Safariで開いてください。</p>';return}await purgeTrash();render();if(gOk())syncAll()})();
-window.__A=A;window.__S=S;
+window.__A=A;window.__S=S;window.__omr=omr;window.__midi=midiBytes;window.__tl=songTimeline;
 }
 </script>
 </body>
