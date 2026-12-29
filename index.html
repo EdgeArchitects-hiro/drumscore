@@ -165,7 +165,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30a';
+const APP_VER='2026-12-30b';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -284,6 +284,7 @@ function vHome(){const stale=S.songs.filter(needsBackup);const live=S.songs.filt
  ${live.length?`<ul class=list>${live.map(s=>`<li class=row><button class="grow ghost left" data-act=open data-id=${s.id}><b>${esc(s.name)}</b><small>ページ${s.pages.length}・切り抜き${s.clips.length}・演奏順${s.order.length}${GOOGLE_CLIENT_ID&&s.updated>(s.exported||0)?' ・<span class=badge>未保存</span>':''}</small></button><button data-act=songMenu data-id=${s.id}>…</button></li>`).join('')}</ul>`:`<p class=empty>まだ曲がありません。<br>「＋ 新しい曲」から始めてください。</p>`}
  ${tr?`<p style="text-align:center;margin-top:16px"><button data-act=trash>🗑 ゴミ箱（${tr}曲）</button></p>`:''}
  <p class=foot id=storinfo></p>
+ <p class=foot style="margin-top:8px">バージョン ${APP_VER}　<button data-act=forceUpdate style="font-size:13px;min-height:36px">最新版に更新</button></p>
  </div>
  <div class=bar><button class=pri data-act=newSong>＋ 新しい曲</button></div>`}
 function vTrash(){const ts=S.songs.filter(s=>s.trashed).sort((a,b)=>b.trashed-a.trashed);
@@ -822,6 +823,8 @@ const A={
  open:d=>{S.song=S.songs.find(s=>s.id===d.id);S.view='song';S.tab=S.song.pages.length?(S.song.order.length?'order':'clips'):'pages';S.orderSel=null;render()},
  songMenu:d=>{const s=S.songs.find(x=>x.id===d.id);sheet(s.name,[{label:'名前を変更',fn:async()=>{const n=await ask('曲名',s.name);if(n){s.name=n.trim();s.updated=Date.now();await dbPut('songs',s);render()}}},{label:'ゴミ箱へ移動',cls:'danger',fn:async()=>{if(!await confirmD(`「${s.name}」をゴミ箱へ移動します。\n${TRASH_DAYS}日間はゴミ箱から元に戻せます。`,'ゴミ箱へ移動',true))return;s.trashed=Date.now();s.updated=Date.now();await dbPut('songs',s);await loadSongs();render();toast('ゴミ箱へ移動しました');if(gOk())syncAll()}}])},
  back:async()=>{await saveNow();S.song=null;await loadSongs();S.view='home';render();if(gOk())syncAll()},
+ forceUpdate:async()=>{toast('確認中…');let v='';try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});v=((await r.text()).match(/const APP_VER='([^']+)'/)||[])[1]||''}catch(e){return toast('確認できませんでした。電波を確認してください',2500)}
+  if(v===APP_VER)return toast('最新版です（'+v+'）',2500);doUpdate(v)},
  login:()=>login(),
  trash:()=>{S.view='trash';render()},
  trashBack:()=>{S.view='home';render()},
@@ -918,8 +921,9 @@ function icon(){try{const c=document.createElement('canvas');c.width=c.height=18
  const u=c.toDataURL();$('#ati').href=u;const m={name:'ドラム譜ビューア',short_name:'ドラム譜',display:'standalone',background_color:'#1b1f24',theme_color:'#1b1f24',start_url:location.href.split('#')[0],icons:[{src:u,sizes:'180x180',type:'image/png'}]};$('#mf').href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(m))}catch(e){}}
 
 /* ---------- update check ---------- */
+async function doUpdate(v){await saveNow();try{await fetch(location.pathname,{cache:'reload'})}catch(e){}location.replace(location.pathname+'?v='+encodeURIComponent(v||Date.now()))}
 async function checkUpdate(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/const APP_VER='([^']+)'/);if(!m||m[1]===APP_VER||$('#updbar'))return;
- const b=document.createElement('div');b.id='updbar';b.className='toast';b.style.pointerEvents='auto';b.style.top='auto';b.style.bottom='calc(var(--sb) + 80px)';b.innerHTML='新しいバージョンがあります　<button class=pri style="min-height:36px;margin-left:8px">更新</button>';b.querySelector('button').onclick=async()=>{await saveNow();location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))};document.body.append(b)}catch(e){}}
+ const b=document.createElement('div');b.id='updbar';b.className='toast';b.style.pointerEvents='auto';b.style.top='auto';b.style.bottom='calc(var(--sb) + 80px)';b.innerHTML='新しいバージョンがあります　<button class=pri style="min-height:36px;margin-left:8px">更新</button>';b.querySelector('button').onclick=()=>doUpdate(m[1]);document.body.append(b)}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 
 /* ---------- start ---------- */
