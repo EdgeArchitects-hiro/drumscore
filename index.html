@@ -541,14 +541,20 @@ async function onToken(r){if(!r||r.error||!r.access_token)return toast('ログ�
  G.email=email||G.email;lsSet('ds_email',G.email);lsSet('ds_tok',JSON.stringify({token:G.token,exp:G.exp}));if(S.view==='home')render();syncAll()}
 function revoke(){try{if(G.token&&window.google)google.accounts.oauth2.revoke(G.token,()=>{})}catch(e){}}
 async function logout(){if(!await confirmD('ログアウトします。この端末の曲はそのまま残ります。','ログアウト'))return;revoke();G.token=null;G.exp=0;lsSet('ds_tok',null);render()}
-async function gf(url,o={}){if(!G.token)throw new Error('auth');const r=await fetch(url.startsWith('http')?url:GD+url,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+G.token}});if(r.status===401){G.token=null;lsSet('ds_tok',null);throw new Error('auth')}if(!r.ok)throw new Error('Drive '+r.status);return r}
+async function gf(url,o={}){if(!G.token)throw new Error('auth');let last;
+ for(let k=0;k<4;k++){if(k)await new Promise(r=>setTimeout(r,1000*2**(k-1)));let r;
+  try{r=await fetch(url.startsWith('http')?url:GD+url,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+G.token}})}catch(e){last=new Error('net');continue}
+  if(r.status===401){G.token=null;lsSet('ds_tok',null);throw new Error('auth')}
+  if(r.ok)return r;let why='';try{const j=await r.json();why=(j.error&&(j.error.message||(j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason)))||''}catch(e){}
+  const err=new Error('Drive '+r.status+(why?' '+why:''));err.status=r.status;if(r.status===429||r.status>=500||(r.status===403&&/rate|limit/i.test(why))){last=err;continue}throw err}
+ throw last}
 async function gList(){const m=new Map();let pt='';do{const r=await (await gf(`/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)${pt?'&pageToken='+pt:''}`)).json();for(const f of r.files||[])m.set(f.name,f);pt=r.nextPageToken||''}while(pt);return m}
 async function gPut(files,name,blob,props){const ex=files.get(name);const meta={name,appProperties:props};if(!ex)meta.parents=['appDataFolder'];const b='dsb'+uid();
  const body=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${blob.type||'application/octet-stream'}\r\n\r\n`,blob,`\r\n--${b}--`]);
  const r=await (await gf(`${GD}/upload/drive/v3/files${ex?'/'+ex.id:''}?uploadType=multipart&fields=id,name,appProperties`,{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).json();files.set(name,r);gTick();return r}
 const gGet=async id=>{const b=await (await gf(`/drive/v3/files/${id}?alt=media`)).blob();gTick();return b};
 function gTick(){G.done=(G.done||0)+1;const el=$('#syncmsg');if(el)el.textContent=`同期中… ${G.done}件`}
-async function gDel(files,name){const x=files.get(name);if(x){await gf('/drive/v3/files/'+x.id,{method:'DELETE'});files.delete(name)}}
+async function gDel(files,name){const x=files.get(name);if(x){try{await gf('/drive/v3/files/'+x.id,{method:'DELETE'})}catch(e){if(e.status!==404)throw e}files.delete(name)}}
 async function pushSong(files,s){s.sv=s.sv||{};const pre=`i_${s.id}_`;
  for(const p of s.pages){if(s.sv[p.id]===p.v&&files.has(pre+p.id))continue;const m=await dbGet('images',p.id);let mb=null;try{mb=m&&await solid(m.blob)}catch(e){}if(!mb){G.bad=(G.bad||0)+1;continue}await gPut(files,pre+p.id,mb,{v:String(p.v)});const o=await dbGet('images',p.id+'_o');let ob=null;try{ob=o&&await solid(o.blob)}catch(e){}if(ob)await gPut(files,pre+p.id+'_o',ob,{v:String(p.v)});else await gDel(files,pre+p.id+'_o');s.sv[p.id]=p.v}
  for(const n of [...files.keys()])if(n.startsWith(pre)&&!s.pages.some(p=>n===pre+p.id||n===pre+p.id+'_o'))await gDel(files,n);
@@ -559,20 +565,24 @@ async function pullSong(files,f){const rs=JSON.parse(await (await gGet(f.id)).te
   const fm=files.get(pre+p.id);if(fm)await dbPut('images',{id:p.id,blob:await gGet(fm.id)});const fo=files.get(pre+p.id+'_o');if(fo)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else await dbDel('images',p.id+'_o')}
  if(ls)for(const p of ls.pages)if(!rs.pages.some(q=>q.id===p.id)){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}
  rs.sv={};for(const p of rs.pages)rs.sv[p.id]=p.v;rs.exported=Date.now();rs.synced=true;await dbPut('songs',rs)}
-async function syncAll(){if(G.busy||!gOk()||(S.view!=='home'&&S.view!=='trash'))return;G.busy=true;G.done=0;G.bad=0;G.msg='同期中…（アプリを閉じずにお待ちください）';render();let n=0;
+const whyMsg=e=>e.message==='auth'?'ログインし直してください':e.message==='net'?'通信が途切れました。電波のよい所でもう一度':String(e.message||e).slice(0,80);
+async function repairSong(files,s){let fixed=0;for(const p of s.pages){if(await imgOk(p.id))continue;const fm=files.get(`i_${s.id}_${p.id}`);if(!fm)continue;
+  const blob=await gGet(fm.id);const u=URL.createObjectURL(blob);try{const im=await loadImg(u);p.w=im.naturalWidth;p.h=im.naturalHeight}catch(e){URL.revokeObjectURL(u);continue}URL.revokeObjectURL(u);
+  await dbPut('images',{id:p.id,blob});const fo=files.get(`i_${s.id}_${p.id}_o`);if(fo&&p.scan)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else{await dbDel('images',p.id+'_o');delete p.scan}
+  p.v++;fixed++}if(fixed){s.updated=Date.now();await dbPut('songs',s)}return fixed}
+async function syncAll(){if(G.busy||!gOk()||(S.view!=='home'&&S.view!=='trash'))return;G.busy=true;G.done=0;G.bad=0;G.msg='同期中…（アプリを閉じずにお待ちください）';render();let n=0;const fails=[];
+ const each=async(name,fn)=>{try{await fn()}catch(e){if(e.message==='auth')throw e;fails.push(`${name}：${whyMsg(e)}`)}};
  try{await saveNow();const files=await gList();
   let del=[];try{del=JSON.parse(localStorage.getItem('ds_del')||'[]')}catch(e){}
-  for(const id of del)for(const nm of [...files.keys()])if(nm==='s_'+id+'.json'||nm.startsWith('i_'+id+'_'))await gDel(files,nm);lsSet('ds_del','[]');
+  const left=[];for(const id of del){const before=fails.length;await each('削除した曲',async()=>{for(const nm of [...files.keys()])if(nm==='s_'+id+'.json'||nm.startsWith('i_'+id+'_'))await gDel(files,nm)});if(fails.length>before)left.push(id)}lsSet('ds_del',JSON.stringify(left));
   await loadSongs();
-  for(const f of [...files.values()]){const m=f.name.match(/^s_(.+)\.json$/);if(!m||del.includes(m[1]))continue;const ls=S.songs.find(s=>s.id===m[1]);const ru=+((f.appProperties||{}).u||0);if(!ls||ru>ls.updated){await pullSong(files,f);n++}}
+  for(const f of [...files.values()]){const m=f.name.match(/^s_(.+)\.json$/);if(!m||del.includes(m[1]))continue;const ls=S.songs.find(s=>s.id===m[1]);const ru=+((f.appProperties||{}).u||0);if(!ls||ru>ls.updated)await each(ls?ls.name:'新しい曲',async()=>{await pullSong(files,f);n++})}
   await loadSongs();
-  for(const s of S.songs){let fixed=false;for(const p of s.pages){if(await imgOk(p.id))continue;const fm=files.get(`i_${s.id}_${p.id}`);if(!fm)continue;
-   const blob=await gGet(fm.id);const u=URL.createObjectURL(blob);try{const im=await loadImg(u);p.w=im.naturalWidth;p.h=im.naturalHeight}catch(e){URL.revokeObjectURL(u);continue}URL.revokeObjectURL(u);
-   await dbPut('images',{id:p.id,blob});const fo=files.get(`i_${s.id}_${p.id}_o`);if(fo&&p.scan)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else{await dbDel('images',p.id+'_o');delete p.scan}
-   p.v++;fixed=true;n++}if(fixed){s.updated=Date.now();await dbPut('songs',s)}}
-  for(const s of S.songs){const f=files.get('s_'+s.id+'.json');if(!f&&s.synced){for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);n++;continue}const ru=f?+((f.appProperties||{}).u||0):-1;if(!f||s.updated>ru||s.updated>(s.exported||0)){await pushSong(files,s);n++}}
-  await loadSongs();G.last=Date.now();lsSet('ds_last',String(G.last));G.msg=G.bad?`読めない写真が${G.bad}枚あります`:'';if(n)toast(`同期しました`)}
- catch(e){G.msg=e.message==='auth'?'ログインし直してください':'同期できませんでした（電波を確認）'}
+  for(const s of S.songs)await each(s.name,async()=>{n+=await repairSong(files,s)});
+  for(const s of S.songs){const f=files.get('s_'+s.id+'.json');if(!f&&s.synced){for(const p of s.pages){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}await dbDel('songs',s.id);n++;continue}const ru=f?+((f.appProperties||{}).u||0):-1;if(!f||s.updated>ru||s.updated>(s.exported||0))await each(s.name,async()=>{await pushSong(files,s);n++})}
+  await loadSongs();G.last=Date.now();lsSet('ds_last',String(G.last));
+  G.msg=fails.length?`同期できなかったもの：${fails.join(' / ')}`:G.bad?`読めない写真が${G.bad}枚あります`:'';if(n&&!fails.length)toast('同期しました')}
+ catch(e){G.msg='同期できませんでした（'+whyMsg(e)+'）'}
  G.busy=false;if(S.view==='home'||S.view==='trash')render()}
 
 /* ---------- actions ---------- */
