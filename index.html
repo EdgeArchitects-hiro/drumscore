@@ -534,8 +534,12 @@ function markDeleted(id){try{const d=JSON.parse(localStorage.getItem('ds_del')||
 let tc=null,gisP=null;
 function loadGIS(){return gisP||(gisP=new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=res;sc.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.append(sc)}))}
 async function initGIS(){if(!GOOGLE_CLIENT_ID||tc)return;try{await loadGIS();tc=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:SCOPE,callback:onToken,error_callback:e=>toast(e&&e.type==='popup_closed'?'ログインを中止しました':'ログイン画面を開けませんでした')})}catch(e){}}
-function login(){if(!tc){initGIS();return toast('準備中です。少し待ってからもう一度押してください')}G.msg='';tc.requestAccessToken(G.email?{prompt:'',login_hint:G.email}:{prompt:'consent'})}
+function login(){if(!tc){initGIS();return toast('準備中です。少し待ってからもう一度押してください')}G.msg='';tc.requestAccessToken(G.email&&!G.needScope?{prompt:'',login_hint:G.email}:{prompt:'consent',login_hint:G.email||undefined})}
 async function onToken(r){if(!r||r.error||!r.access_token)return toast('ログインできませんでした');
+ let okScope=true;try{okScope=google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/drive.appdata')}catch(e){}
+ if(!okScope){G.token=null;G.needScope=true;G.msg='ドライブへのアクセスが許可されていません';if(S.view==='home')render();
+  sheet('ドライブへのアクセスが許可されていません',[{label:'もう一度ログインする',cls:'pri',fn:()=>login()}],'<p>ログインの途中の画面で、「Google ドライブのアプリデータの表示、作成、削除」（ドライブの項目）に<b>チェックを入れて</b>から「続行」を押してください。</p>');return}
+ G.needScope=false;
  G.token=r.access_token;G.exp=Date.now()+(+r.expires_in||3600)*1000;let email='';try{email=(await (await gf('/oauth2/v3/userinfo')).json()).email||''}catch(e){}
  if(G.email&&email&&email!==G.email){const ok=await confirmD(`この端末の曲は ${G.email} のドライブと同期していました。\n${email} に切り替えると、この端末の曲がこのアカウントのドライブにも保存されます。`,'切り替える');if(!ok){revoke();G.token=null;if(S.view==='home')render();return}lsSet('ds_last',null);G.last=0;for(const s of S.songs){s.sv={};s.exported=0;s.synced=false;await dbPut('songs',s)}}
  G.email=email||G.email;lsSet('ds_email',G.email);lsSet('ds_tok',JSON.stringify({token:G.token,exp:G.exp}));if(S.view==='home')render();syncAll()}
@@ -546,6 +550,7 @@ async function gf(url,o={}){if(!G.token)throw new Error('auth');let last;
   try{r=await fetch(url.startsWith('http')?url:GD+url,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+G.token}})}catch(e){last=new Error('net');continue}
   if(r.status===401){G.token=null;lsSet('ds_tok',null);throw new Error('auth')}
   if(r.ok)return r;let why='';try{const j=await r.json();why=(j.error&&(j.error.message||(j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason)))||''}catch(e){}
+  if(r.status===403&&/insufficient|scope|permission/i.test(why)){G.token=null;G.needScope=true;lsSet('ds_tok',null);throw new Error('auth')}
   const err=new Error('Drive '+r.status+(why?' '+why:''));err.status=r.status;if(r.status===429||r.status>=500||(r.status===403&&/rate|limit/i.test(why))){last=err;continue}throw err}
  throw last}
 async function gList(){const m=new Map();let pt='';do{const r=await (await gf(`/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,appProperties)${pt?'&pageToken='+pt:''}`)).json();for(const f of r.files||[])m.set(f.name,f);pt=r.nextPageToken||''}while(pt);return m}
@@ -565,7 +570,7 @@ async function pullSong(files,f){const rs=JSON.parse(await (await gGet(f.id)).te
   const fm=files.get(pre+p.id);if(fm)await dbPut('images',{id:p.id,blob:await gGet(fm.id)});const fo=files.get(pre+p.id+'_o');if(fo)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else await dbDel('images',p.id+'_o')}
  if(ls)for(const p of ls.pages)if(!rs.pages.some(q=>q.id===p.id)){await dbDel('images',p.id);await dbDel('images',p.id+'_o')}
  rs.sv={};for(const p of rs.pages)rs.sv[p.id]=p.v;rs.exported=Date.now();rs.synced=true;await dbPut('songs',rs)}
-const whyMsg=e=>e.message==='auth'?'ログインし直してください':e.message==='net'?'通信が途切れました。電波のよい所でもう一度':String(e.message||e).slice(0,80);
+const whyMsg=e=>e.message==='auth'?(G.needScope?'ドライブへのアクセスが許可されていません。「再ログイン」で、ドライブの項目にチェックを入れてください':'ログインし直してください'):e.message==='net'?'通信が途切れました。電波のよい所でもう一度':String(e.message||e).slice(0,80);
 async function repairSong(files,s){let fixed=0;for(const p of s.pages){if(await imgOk(p.id))continue;const fm=files.get(`i_${s.id}_${p.id}`);if(!fm)continue;
   const blob=await gGet(fm.id);const u=URL.createObjectURL(blob);try{const im=await loadImg(u);p.w=im.naturalWidth;p.h=im.naturalHeight}catch(e){URL.revokeObjectURL(u);continue}URL.revokeObjectURL(u);
   await dbPut('images',{id:p.id,blob});const fo=files.get(`i_${s.id}_${p.id}_o`);if(fo&&p.scan)await dbPut('images',{id:p.id+'_o',blob:await gGet(fo.id)});else{await dbDel('images',p.id+'_o');delete p.scan}
