@@ -290,8 +290,8 @@ function vTrash(){const ts=S.songs.filter(s=>s.trashed).sort((a,b)=>b.trashed-a.
 
 function vSong(){const s=song();
  return `<header><button data-act=back>‹ 一覧</button><h1 data-act=rename>${esc(s.name)}</h1><button data-act=exportMenu>出力</button><button class=pri data-act=play>▶ 演奏</button></header>
- <div class=tabs>${[['pages','ページ'],['clips','切り抜き'],['order','演奏順']].map(([k,l])=>`<button data-act=tab data-t=${k} class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>
- ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():vOrder()}`}
+ <div class=tabs>${[['pages','ページ'],['clips','切り抜き'],['order','演奏順'],['midi','MIDI']].map(([k,l])=>`<button data-act=tab data-t=${k} class="${S.tab===k?'on':''}">${l}</button>`).join('')}</div>
+ ${S.tab==='pages'?vPages():S.tab==='clips'?vClips():S.tab==='midi'?vMidi():vOrder()}`}
 
 function vPages(){const s=song();
  return `<div class=main>${s.pages.length?`<div class=grid id=sortpages>${s.pages.map((p,i)=>`<div class="pcard sitem"><img data-page=${p.id} data-act=pageEdit data-id=${p.id} alt=""><div class=pinfo>${i+1}　${s.clips.filter(c=>c.pageId===p.id).length}枠${p.scan?'・補正済':''}</div><div class=pbar><span class=handle>≡</span><button data-act=pageScan data-id=${p.id}>補正</button><button data-act=pageRot data-id=${p.id}>⟳</button><button data-act=pageDel data-id=${p.id} class=danger>✕</button></div></div>`).join('')}</div><p class=hint>写真をタップして切り抜き。「補正」で平面に直す・白黒化。≡ で並べ替え、⟳ で右に90°回転。</p>`:'<p class=empty>バンドスコアの写真を追加してください。<br>複数枚まとめて選べます。</p>'}</div>
@@ -302,7 +302,7 @@ function vClips(){const s=song();
 
 function vOrder(){const s=song();const bars=totalBars();let n=0;
  return `<div class=main>
- <div class=settings><label>BPM <input type=number inputmode=decimal id=bpm value=${s.bpm} min=20 max=400></label><label>1小節 <input type=number inputmode=numeric id=beats value=${s.beats} min=1 max=16> 拍</label><label>1行 <input type=number inputmode=numeric id=perline value=${s.perLine??4} min=0 max=16> 小節</label><label class=chk><input type=checkbox id=showx ${s.showExtra?'checked':''}> ボーカル等の追加段も表示</label><span class=mut>計${bars}小節・約${fmtT(bars*s.beats*60/s.bpm)}</span><button data-act=seqAll>🥁 ドラムを通しで入力</button></div>
+ <div class=settings><label>BPM <input type=number inputmode=decimal id=bpm value=${s.bpm} min=20 max=400></label><label>1小節 <input type=number inputmode=numeric id=beats value=${s.beats} min=1 max=16> 拍</label><label>1行 <input type=number inputmode=numeric id=perline value=${s.perLine??4} min=0 max=16> 小節</label><label class=chk><input type=checkbox id=showx ${s.showExtra?'checked':''}> ボーカル等の追加段も表示</label><span class=mut>計${bars}小節・約${fmtT(bars*s.beats*60/s.bpm)}</span></div>
  ${s.order.length?`<ul class=list id=sortorder>${s.order.map((it,i)=>{const sel=S.orderSel===i?' sel':'';
   if(it.t==='l')return `<li class="row lbl sitem${sel}"><span class=handle>≡</span><button class="grow ghost left" data-act=ordSel data-i=${i}><b>■ ${esc(it.text)}</b></button><button data-act=ordEditLabel data-i=${i}>✎</button><button data-act=ordDel data-i=${i} class=danger>✕</button></li>`;
   const c=clipById(it.clip);if(!c)return `<li class="row sitem${sel}"><span class=handle>≡</span><span class=grow>（削除された切り抜き）</span><button data-act=ordDel data-i=${i} class=danger>✕</button></li>`;n++;
@@ -362,7 +362,7 @@ function vPlay(){const s=song();
 /* ---------- render ---------- */
 function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');const st=m&&render.key===key?m.scrollTop:0;
  if(S.view!=='play')stopPlay(true);
- if(S.view!=='seq'&&SQ.playing)sqPlayStop();
+ if(S.view!=='seq'&&!(S.view==='song'&&S.tab==='midi')&&SQ.playing)sqPlayStop();
  app.innerHTML=S.view==='home'?vHome():S.view==='song'?vSong():S.view==='editor'?vEditor():S.view==='scan'?vScan():S.view==='trash'?vTrash():S.view==='seq'?vSeq():vPlay();
  render.key=key;const m2=$('.main');if(m2){m2.scrollTop=S.scrollEnd?1e9:st;S.scrollEnd=false}
  fillImages(app);
@@ -372,6 +372,7 @@ function render(){const app=$('#app');const key=S.view+S.tab;const m=$('.main');
  if(S.view==='editor')mountEditor();
  if(S.view==='scan')mountScan();
  if(S.view==='seq')mountSeq();
+ if(S.view==='song'&&S.tab==='midi'&&$('#sqscroll')){SQ.mode='song';mountSeq()}
  if(S.view==='play')mountPlay()}
 async function storInfo(){const el=$('#storinfo');if(!el)return;try{const p=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():false;const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;el.textContent=`保存領域: ${p?'永続化済み':'永続化なし（ドライブ同期しておくと安心です）'}${e?`・使用 ${(e.usage/1048576).toFixed(1)}MB`:''}`}catch(e){}}
 
@@ -761,13 +762,17 @@ function barRefs(){const s=song();
   out.label=null}
  return out}
 function refEvents(refs,i,depth=0){const r=refs[i];if(!r||depth>200)return{div:16,ev:[]};if(r.edit)return{div:(r.c.seq&&r.c.seq.div)||16,ev:evOf(r.c,r.bi)};if(r.copy!=null)return refEvents(refs,r.copy,depth+1);return{div:16,ev:[]}}
+function vMidi(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。<br>演奏順どおりに全小節が並び、ドラムを読み取り・編集してMIDIにできます。</p></div>`;
+ return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqCopy>小節コピー</button><button data-act=sqPaste>貼り付け</button><button data-act=sqClear class=danger>小節クリア</button></div>
+ <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
+ <div class=mut style="padding:6px 12px calc(var(--sb) + 8px);background:var(--bg)">演奏順どおりに全小節を並べています。マスをタップ：音符 → アクセント → ゴースト → 消す。同じ切り抜きは1か所を直すと全部に反映されます。灰色は「同じ」と休みの小節です。小節の番号をタップして選ぶと、▶ でそこから再生します。</div>`}
 function vSeq(){const song1=SQ.mode==='song',c=song1?null:clipById(S.clipId);
  return `<header><button data-act=sqBack>‹ 戻る</button><h1>${song1?'通しで入力':esc(c.name)+' の入力'}</h1><button class=pri data-act=sqPlay id=sqplay>▶</button></header>
  <div class=sqtool><button data-act=sqAuto>${song1?'全部を自動読み取り':'自動読み取り'}</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqCopy>小節コピー</button><button data-act=sqPaste>貼り付け</button><button data-act=sqClear class=danger>小節クリア</button></div>
  <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
  <div class=mut style="padding:6px 12px calc(var(--sb) + 8px)">${song1?'演奏順に全小節を並べています。同じ切り抜きが何度も出てくる場合、1か所を直すと全部に反映されます。灰色の小節は「同じ」の記号と休みで、元の小節に合わせて自動で変わります。':'マスをタップ：音符 → アクセント → ゴースト → 消す。'}小節の番号をタップすると、その小節を選べます。</div>`}
 async function mountSeq(){if(SQ.mode==='clip'){SQ.clip=clipById(S.clipId);if(!SQ.clip.seq)SQ.clip.seq={div:16,ev:{}}}SQ.cvs=new Map();drawSeq();
- const need=[...new Set(SQ.refs.filter(r=>r.edit).map(r=>r.c))];for(const c of need){if(S.view!=='seq')return;try{SQ.cvs.set(c.id,await partCanvas(c))}catch(e){}drawImgs(c)}}
+ const need=[...new Set(SQ.refs.filter(r=>r.edit).map(r=>r.c))];for(const c of need){if(!$('#sqscroll'))return;try{SQ.cvs.set(c.id,await partCanvas(c))}catch(e){}drawImgs(c)}}
 function barW(i){return refEvents(SQ.refs,i).div*SQ.cw}
 function drawSeq(){const el=$('#sqscroll');if(!el)return;SQ.refs=barRefs();if(SQ.bar>=SQ.refs.length)SQ.bar=0;
  el.innerHTML=SQ.refs.map((r,i)=>`<div class="sqbar${i===SQ.bar?' sel':''}${r.edit?'':' ro'}" style="width:${barW(i)}px"><div class=sqhead data-act=sqSel data-b=${i}>${esc(r.label)}</div><canvas class=sqimg data-i=${i} width=${barW(i)*2} height=140></canvas><canvas class=sqgrid data-i=${i} width=${barW(i)*2} height=${INST.length*SQ.rh*2}></canvas></div>`).join('')+'<div class=sqph id=sqph></div>';
@@ -844,7 +849,8 @@ const A={
  pdf:()=>exportPDF(),
  exportMenu:()=>sheet('出力',[{label:'PDF（譜面）',fn:()=>exportPDF()},{label:'MIDI（入力したドラム）',fn:()=>exportMIDI()}]),
  seqOpen:d=>{S.clipId=d.id;SQ.mode='clip';SQ.bar=0;S.view='seq';render()},
- seqAll:()=>{if(!song().order.some(o=>o.t==='c'))return toast('演奏順が空です');SQ.mode='song';SQ.bar=0;S.view='seq';render()},
+ seqAll:()=>{SQ.bar=0;S.tab='midi';render()},
+ exportMidi:()=>{sqPlayStop();saveNow();exportMIDI()},
  sqBack:async()=>{sqPlayStop();await saveNow();S.view='song';S.tab=SQ.mode==='song'?'order':'clips';render()},
  sqPlay:()=>{if(SQ.playing)sqPlayStop();else sqPlayStart()},
  sqSel:d=>{SQ.bar=+d.b;$$('.sqbar').forEach((e,i)=>e.classList.toggle('sel',i===SQ.bar));syncDiv()},
