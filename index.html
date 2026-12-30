@@ -172,7 +172,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30s';
+const APP_VER='2026-12-30t';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -288,11 +288,14 @@ function drawEngraved(x,X,Y,W,H,cl){const n=Math.max(1,Math.round(cl.bars)),div=
   if(!ev.length){x.fillRect(X+lw+(bi+.5)*bw-g*.6,y0+g,g*1.2,g*.5);continue}
   const quiet=[];
   const tups=B===div/beats?tupOf(cl,bi):[];
+  /* straight eighths on the hands over beats 1–2 or 3–4 share one beam (the usual eight-beat look); anything else is beamed beat by beat */
+  const handSteps=k=>[...new Set(ev.filter(e=>NOTE[e[1]]&&!FEET[e[1]]&&e[0]>=k*B-1e-3&&e[0]<(k+1)*B-1e-3).map(e=>e[0]-k*B))].sort((p,q)=>p-q).join(),even8='0,'+B/2;
+  const pair=k=>nb===4&&B%2===0&&k%2===0&&!tups.some(q=>q[0]<k+2&&q[0]+q[1]>k)&&handSteps(k)===even8&&handSteps(k+1)===even8;
   for(let k=0;k<nb;k++){const V=[[],[]],tp=tups.find(q=>q[0]===k),len=tp?tp[1]:1,cnt=tp?tp[2]:0,u=cnt?len*B/cnt:1;for(const[st,ins,v]of ev)if(NOTE[ins]&&st>=k*B-1e-3&&st<(k+len)*B-1e-3)V[FEET[ins]?1:0].push([cnt?Math.round((st-k*B)/u):st-k*B,ins,v]);
    if(!V[0].length&&!V[1].length){for(let j=0;j<len;j++)quiet.push(k+j);k+=len-1;continue}
    /* three in the time of two beats = three quarter notes under a bracket */
    const figOf=st=>len>1?{notes:st.map(s=>({s,fl:0,dot:false})),rests:Array.from({length:cnt},(_,s)=>s).filter(s=>!st.includes(s)).map(s=>({s,fl:0})),tri:true}:beatFigure(st,cnt||B);
-   V.forEach((evs,vi)=>{if(!evs.length)return;const up=!vi,sg=up?-1:1,steps=[...new Set(evs.map(e=>e[0]))].sort((a,b)=>a-b),fig=figOf(steps);
+   const join=pair(k);V.forEach((evs,vi)=>{if(!evs.length)return;const up=!vi;if(up&&k%2&&pair(k-1))return;if(up&&join)evs=evs.concat(ev.filter(e=>NOTE[e[1]]&&!FEET[e[1]]&&e[0]>=(k+1)*B-1e-3&&e[0]<(k+2)*B-1e-3).map(e=>[e[0]-k*B,e[1],e[2]]));const sg=up?-1:1,steps=[...new Set(evs.map(e=>e[0]))].sort((a,b)=>a-b),fig=up&&join?{notes:steps.map(s=>({s,fl:1,dot:false})),rests:[],tri:false}:figOf(steps);
     if(up||!V[0].length)for(const r of fig.rests)drawRestSign(x,px(k*B+r.s*u),mid,g,r.fl);
     const sx=[];let far=up?99:-99;
     fig.notes.forEach((q,i)=>{const c=px(k*B+q.s*u),hs=evs.filter(e=>e[0]===q.s).map(e=>[...NOTE[e[1]],e[1],e[2]]).sort((a,b)=>up?b[0]-a[0]:a[0]-b[0]);const stem=c+(up?1:-1)*(hw/2-lw*.6);sx[i]=stem;let pv=null,ps=false;q.acc=q.op=false;q.near=yh(hs[0][0]);
