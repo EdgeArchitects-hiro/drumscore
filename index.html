@@ -166,7 +166,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30i';
+const APP_VER='2026-12-30j';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -735,13 +735,13 @@ function flatEvents(bars,beats){const ev=[];bars.forEach((b,i)=>{for(const [p,in
 /* --- sound: small synthesized kit, nothing loaded from outside --- */
 const AU={ctx:null,on:false,list:[],idx:0,b0:0,t0:0,bpm:120,timer:0,loop:0};
 function auCtx(){if(!AU.ctx){const C=window.AudioContext||window.webkitAudioContext;AU.ctx=new C();const sr=AU.ctx.sampleRate,buf=AU.ctx.createBuffer(1,sr,sr),d=buf.getChannelData(0);for(let i=0;i<sr;i++)d[i]=Math.random()*2-1;AU.noise=buf;AU.out=AU.ctx.createGain();AU.out.gain.value=.8;const lm=AU.ctx.createDynamicsCompressor();lm.threshold.value=-6;lm.knee.value=4;lm.ratio.value=12;lm.attack.value=.002;lm.release.value=.08;AU.out.connect(lm);lm.connect(AU.ctx.destination)}if(AU.ctx.state==='suspended')AU.ctx.resume();return AU.ctx}
-/* ride: the clear 'ping' of the stick + many unrelated metal overtones that bloom and fade (high ones first). Built once, then replayed */
-function rideBuf(c){const sr=c.sampleRate;if(AU.ride&&AU.ride.sampleRate===sr)return AU.ride;const N=Math.round(sr*2.4),b=c.createBuffer(1,N,sr),d=b.getChannelData(0);let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+/* ride played with the tip of the stick, for hi-hat-like patterns: a hard click and a short dry 'ting', only a little wash behind it. Built once, then replayed */
+function rideBuf(c){const sr=c.sampleRate;if(AU.ride&&AU.ride.sampleRate===sr)return AU.ride;const N=Math.round(sr*.9),b=c.createBuffer(1,N,sr),d=b.getChannelData(0);let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
  const mode=(f,a,T,rise)=>{const w=2*Math.PI*f/sr,k=2*Math.cos(w),q=Math.exp(-6.9/(T*sr)),up=rise?Math.exp(-1/(rise*sr)):0,ph=rnd()*6.28;let y1=Math.sin(ph-w),y2=Math.sin(ph-2*w),e=a,u=1;for(let i=0;i<N;i++){const y=k*y1-y2;y2=y1;y1=y;d[i]+=y*e*(1-u*(rise?1:0));e*=q;u*=up;if(e<1e-6)break}};
- for(let i=0;i<110;i++){const f=420*Math.pow(31,(i+rnd())/110);const a=.03*Math.exp(-Math.pow(Math.log(f/4600)/1.05,2))*(.4+rnd());mode(f,a,Math.min(2.3,3.1*Math.pow(1000/f,.42))*(.75+rnd()*.5),.012)}
- for(const [f,a,T] of [[2380,.075,.75],[3170,.13,.7],[3490,.07,.6],[4130,.1,.55],[5260,.09,.45],[6420,.07,.35],[7850,.05,.28]])mode(f,a,T,0);
- for(const [f,a,T] of [[412,.02,1.8],[655,.022,1.6],[1130,.025,1.3]])mode(f,a,T,.004);
- for(let i=0,p=0;i<sr*.012;i++){const n=rnd()*2-1;d[i]+=(n-p)*.16*Math.exp(-i/(sr*.0022));p=n}
+ for(let i=0;i<90;i++){const f=900*Math.pow(15,(i+rnd())/90);mode(f,.011*Math.exp(-Math.pow(Math.log(f/6000)/.9,2))*(.4+rnd()),Math.min(.75,.75*Math.pow(3000/f,.5))*(.7+rnd()*.6),.004)}
+ for(const [f,a,T] of [[2950,.05,.3],[3870,.1,.26],[4560,.09,.23],[5480,.11,.2],[6730,.1,.16],[8120,.08,.13],[9900,.06,.1]])mode(f,a,T,0);
+ for(let i=0,p=0;i<sr*.02;i++){const n=rnd()*2-1;d[i]+=(n-p*.8)*.42*Math.exp(-i/(sr*.0028));p=n}
+ for(const [f,a] of [[1750,.2],[2600,.16]])mode(f,a,.022,0);
  let pk=0;for(let i=0;i<N;i++)pk=Math.max(pk,Math.abs(d[i]));const fo=sr*.25;for(let i=0;i<N;i++)d[i]=d[i]/pk*(i>N-fo?(N-i)/fo:1);return AU.ride=b}
 /* toms: [pitch, decay] */
 const TOM={T1:[172,.42],T2:[138,.5],T3:[112,.6],FT:[84,.8]};
@@ -758,7 +758,7 @@ function hit(ins,t,v){const c=AU.ctx,o=AU.out,g0=Math.min(1.3,v);
  else if(ins==='HO')noise('highpass',7000,.3,.35);
  else if(ins==='HP')noise('highpass',6000,.22,.04);
  else if(ins==='CY')noise('highpass',4500,.4,1.3);
- else if(ins==='RD'){const s=c.createBufferSource(),g=c.createGain();s.buffer=rideBuf(c);s.playbackRate.value=.995+Math.random()*.01;g.gain.value=.5*g0;s.connect(g);g.connect(o);s.start(t)}
+ else if(ins==='RD'){const s=c.createBufferSource(),g=c.createGain();s.buffer=rideBuf(c);s.playbackRate.value=.995+Math.random()*.01;g.gain.value=.52*g0;s.connect(g);g.connect(o);s.start(t)}
  else if(TOM[ins])tom(...TOM[ins])}
 const auBeat=()=>AU.b0+(AU.ctx.currentTime-AU.t0)*AU.bpm/60;
 function auSchedule(){if(!AU.on)return;const ahead=auBeat()+.15*AU.bpm/60;
