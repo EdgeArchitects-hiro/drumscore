@@ -137,7 +137,7 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
 .pimg{display:block;width:100%;height:auto;flex:none}
 .prow{display:flex;align-items:center}
 .play{--u:1px}
-.main.score{padding-left:0;padding-right:0}#spcur{position:absolute;width:3px;margin-left:-1.5px;background:var(--acc);opacity:.75;border-radius:2px;pointer-events:none;display:none;z-index:2}.scsheet{position:relative;--u:clamp(.5px,.111vw,1px);background:#fff;padding:12px 6px 20px}.scsheet .prow{margin-bottom:6px;cursor:pointer}.sctitle{padding:0 6px 10px;font-size:15px}
+.main.score{padding-left:0;padding-right:0}#spcur{position:absolute;width:3px;margin-left:-1.5px;background:var(--acc);opacity:.75;border-radius:2px;pointer-events:none;display:none;z-index:2}.scsheet{position:relative;--u:clamp(.5px,.111vw,1px);background:#fff;padding:12px 6px 20px}.scsheet .prow{margin-bottom:4px;cursor:pointer}.scit{position:relative;flex:none;padding-top:11px}.scno{position:absolute;top:0;padding-left:2px;font-size:10px;line-height:11px;color:#1971c2;font-weight:600}.sctitle{padding:0 6px 10px;font-size:15px}
 .sim{position:relative;width:100%;height:calc(56*var(--u));background:#fff}
 .simstaff{position:absolute;left:0;right:0;top:calc(15.5*var(--u));height:calc(33*var(--u));border-left:1px solid #000;border-right:1px solid #000;background:repeating-linear-gradient(to bottom,#000 0 1px,transparent 1px calc(8*var(--u)))}
 .restbar{position:absolute;left:25%;right:25%;top:calc(27*var(--u));height:calc(10*var(--u));background:#000}
@@ -171,7 +171,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30o';
+const APP_VER='2026-12-30p';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -426,7 +426,9 @@ function vScore(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div cla
  return `<div class=sqtool><button class=pri data-act=spPlay id=spplay>▶</button><button data-act=spTop title="最初へ">⇤</button><button data-act=bpmM>−</button><button data-act=bpmSet>♩=<b id=plbpm>${s.bpm}</b></button><button data-act=bpmP>＋</button><button data-act=scGo id=scgo>✎ 直す</button></div>
  <div class="main score">${no.length?`<div class=warn style="margin:8px 12px">${esc(no.map(c=>c.name).join('、'))} は音符がないので、写真のまま表示しています。</div>`:''}
  ${cs.filter(extraBars).map(c=>`<div class=warn style="margin:8px 12px"><b>${esc(c.name)}</b> は写真では${c.seq.found}小節ですが、設定が${c.bars}小節なので、後ろに空の小節ができています。<br><button data-act=fixBars data-id=${c.id} style="margin-top:6px">${c.seq.found}小節に直す</button></div>`).join('')}
- <div class=scsheet><div class=sctitle><b>${esc(s.name)}</b></div><div id=spcur></div>${rowsOf(s).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>{const at=adv(it);return it.sim?simHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):it.rest?restHTML(it,pctOf(s,it)).replace('<div',`<div ${at}`):`<img class=pimg ${at} data-eng=2 data-clip=${it.c.id} style="width:${pctOf(s,it)}%" alt="">`}).join('')}</div>`).join('')}</div>
+ <div class=scsheet><div class=sctitle><b>${esc(s.name)}</b></div><div id=spcur></div>${rowsOf(s).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>{const n=Math.max(1,Math.round(it.bars)),a=b,at=adv(it),mk=it.sim||it.rest;/* numbers = the ones in the MIDI tab */
+  const nos=mk?`<span class=scno style="left:0">${a+1}${n>1?'–'+(a+n):''}</span>`:Array.from({length:n},(_,k)=>`<span class=scno style="left:${(k/n*100).toFixed(3)}%">${a+k+1}</span>`).join('');
+  return `<div class=scit ${at} ${it.c?`data-clip=${it.c.id}`:''} style="width:${pctOf(s,it)}%">${nos}${it.sim?simHTML(it):it.rest?restHTML(it):`<img class=pimg data-eng=2 data-clip=${it.c.id} alt="">`}</div>`}).join('')}</div>`).join('')}</div>
  <p class=hint style="padding:0 12px">▶ で音を鳴らしながらバーが横に流れます。小節をタップすると、そこから再生したり、「✎ 直す」でMIDIタブを開いたりできます。右上の「▶ 演奏」を押すと、この譜面（作成譜）で開きます。1行の小節数は「演奏順」タブで変えられます。</p></div>`}
 /* playback on the drum score: a bar runs across each line in time with the sound */
 const SP={on:false,raf:0,bar:0,row:null,song:null};
