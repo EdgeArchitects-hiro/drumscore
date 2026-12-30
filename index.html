@@ -127,7 +127,8 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
 .sqimg{display:block;width:100%;height:70px}
 .sqgrid{display:block;width:100%;height:286px;touch-action:manipulation}
 .sqbar.ro .sqhead{background:#e9ecef;color:#868e96}
-.sqbtns{position:sticky;left:0;display:flex;gap:6px;width:max-content;max-width:100%;flex-wrap:wrap;padding:8px 4px 10px;min-height:58px}.sqbtns button{font-size:13px;padding:0 10px;min-height:40px}.sqbtns button.on{background:var(--sel);color:#fff;border-color:var(--sel)}.sqbtns button:disabled{opacity:.4}
+.sqbtns{position:sticky;left:0;display:flex;gap:4px;width:max-content;max-width:min(100%,calc(100vw - 78px));flex-wrap:wrap;padding:8px 3px 10px;min-height:58px}.sqbtns button{font-size:12px;padding:0 6px;min-height:40px}.sqbtns button.on{background:var(--sel);color:#fff;border-color:var(--sel)}.sqbtns button:disabled{opacity:.4}
+.cutbox{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;touch-action:none;overflow:hidden}.cutbox canvas{display:block;width:100%}.cutln{position:absolute;top:0;bottom:0;width:36px;margin-left:-18px;touch-action:none;cursor:ew-resize}.cutln::before{content:'';position:absolute;left:17px;top:0;bottom:0;width:2px;background:var(--acc)}.cutln::after{content:'';position:absolute;left:7px;bottom:4px;width:22px;height:22px;border-radius:50%;background:var(--acc)}.cutno{position:absolute;top:2px;transform:translateX(-50%);font-size:12px;font-weight:700;color:#1971c2;pointer-events:none}
 .sgrp{font-size:14px;font-weight:700;margin:4px 0 0}.srow{display:flex;gap:8px}.srow button{flex:1;padding:0 4px}
 .sqph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);display:none;pointer-events:none}
 /* play */
@@ -171,7 +172,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30q';
+const APP_VER='2026-12-30r';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -425,7 +426,7 @@ function vScore(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div cla
  if(SP.song!==s.id){SP.song=s.id;SP.bar=0}
  return `<div class=sqtool><button class=pri data-act=spPlay id=spplay>▶</button><button data-act=spTop title="最初へ">⇤</button><button data-act=bpmM>−</button><button data-act=bpmSet>♩=<b id=plbpm>${s.bpm}</b></button><button data-act=bpmP>＋</button><button data-act=scGo id=scgo>✎ 直す</button></div>
  <div class="main score">${no.length?`<div class=warn style="margin:8px 12px">${esc(no.map(c=>c.name).join('、'))} は音符がないので、写真のまま表示しています。</div>`:''}
- ${cs.filter(extraBars).map(c=>`<div class=warn style="margin:8px 12px"><b>${esc(c.name)}</b> は写真では${c.seq.found}小節ですが、設定が${c.bars}小節なので、後ろに空の小節ができています。<br><button data-act=fixBars data-id=${c.id} style="margin-top:6px">${c.seq.found}小節に直す</button></div>`).join('')}
+ ${cs.filter(extraBars).map(c=>`<div class=warn style="margin:8px 12px"><b>${esc(c.name)}</b> は写真では${c.seq.found}小節ですが、設定が${c.bars}小節なので、後ろに空の小節ができています。<br><button data-act=fixBars data-id=${c.id} style="margin-top:6px">${c.seq.found}小節に直す</button></div>`).join('')}${cs.filter(cutOdd).map(c=>`<div class=warn style="margin:8px 12px"><b>${esc(c.name)}</b> は小節の区切りがずれているかもしれません。<br><button class=pri data-act=cutOpen data-id=${c.id} style="margin-top:6px">区切りを見る</button> <button data-act=cutOk data-id=${c.id}>このままでよい</button></div>`).join('')}
  <div class=scsheet><div class=sctitle><b>${esc(s.name)}</b></div><div id=spcur></div>${rowsOf(s).map(r=>r.t==='l'?`<div class=plbl>${esc(r.text)}</div>`:`<div class=prow>${r.items.map(it=>{const n=Math.max(1,Math.round(it.bars)),a=b,at=adv(it),mk=it.sim||it.rest;/* numbers = the ones in the MIDI tab */
   const nos=mk?`<span class=scno style="left:0">${a+1}${n>1?'–'+(a+n):''}</span>`:Array.from({length:n},(_,k)=>`<span class=scno style="left:${(k/n*100).toFixed(3)}%">${a+k+1}</span>`).join('');
   return `<div class=scit ${at} ${it.c?`data-clip=${it.c.id}`:''} style="width:${pctOf(s,it)}%">${nos}${it.sim?simHTML(it):it.rest?restHTML(it):`<img class=pimg data-eng=2 data-clip=${it.c.id} alt="">`}</div>`}).join('')}</div>`).join('')}</div>
@@ -622,7 +623,7 @@ function tick(ts){if(!P.run)return;const dt=P.last?Math.min(.1,(ts-P.last)/1000)
  if(!P.touching){sc.scrollTop=Math.round(posOf(P.b))}P.set=sc.scrollTop;showInfo();P.raf=requestAnimationFrame(tick)}
 function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;if(S.snd){P.alist=flatEvents(songTimeline(song()).bars,song().beats);auStart(P.alist,Math.max(0,P.b),song().bpm)}$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
 function stopPlay(silent){P.run=false;auStop();cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
-const setH=()=>{let h=innerHeight;if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){const d=document.createElement('div');d.style.cssText='position:fixed;top:0;left:0;width:1px;height:100vh;visibility:hidden';document.documentElement.append(d);const v=d.offsetHeight;d.remove();if(v>h&&v-h<=70&&v<=Math.max(screen.width,screen.height))h=v}document.documentElement.style.setProperty('--h',h+'px')};setH();setTimeout(setH,300);
+const setH=()=>document.documentElement.style.setProperty('--h',innerHeight+'px');setH();setTimeout(setH,300);
 addEventListener('orientationchange',()=>setTimeout(setH,300));
 addEventListener('resize',()=>{setH();if($('#spcur')&&!SP.on)setTimeout(()=>spPlace(SP.bar),200);if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
 
@@ -824,7 +825,8 @@ function omrStraight(cv){const W=cv.width,H=cv.height,src=cv.getContext('2d').ge
  /* where the staff actually starts and ends */
  const good=q.map(v=>v>qs*.45);let a=0,b=nw-1;const run=(i,s)=>{let n=0;for(let j=0;j<5;j++)if(good[i+s*j])n++;return n>=4};while(a<nw-6&&!run(a,1))a++;while(b>5&&!run(b,-1))b--;
  return{im:out,W:OW,H:OH,T,sc,xL:a*ww*sc,xR:Math.min(OW-1,(b+1)*ww*sc),srcW:W,q:qs}}
-function omr(cv,bars,div){const st=omrStraight(cv);if(!st)return null;const{im,W,H,T}=st,d=16,N=W*H;
+/* fixed = bar lines placed by hand (fractions of the width, without both ends) */
+function omr(cv,bars,div,fixed){const st=omrStraight(cv);if(!st)return null;const{im,W,H,T}=st,d=16,N=W*H;
  /* ink threshold from the staff area */
  const hist=new Array(101).fill(0);for(let y=T-40;y<T+104;y++)for(let x=0;x<W;x++)hist[Math.round(im[y*W+x]*100)]++;let tot=0,sum=0;hist.forEach((n,i)=>{tot+=n;sum+=i*n});let sB=0,wB=0,bs=0,th=45;for(let t=0;t<=100;t++){wB+=hist[t];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=t*hist[t];const v=wB*wF*(sB/wB-(sum-sB)/wF)**2;if(v>bs){bs=v;th=t}}th=Math.max(.25,Math.min(.6,th/100));
  const raw=new Uint8Array(N);for(let i=0;i<N;i++)raw[i]=im[i]>th?1:0;const g=raw.slice();
@@ -840,13 +842,26 @@ function omr(cv,bars,div){const st=omrStraight(cv);if(!st)return null;const{im,W
   /* dense notation beside a line means it is a stem through a chord */
   peaks.push({a:x,b:e,x:m,s:Math.max(bs2[x],bs2[Math.round(m)])-(tall>.8?.25:0),w:e-x+1});x=e}
  const mg=[];for(const p of peaks){const l=mg[mg.length-1];if(l&&p.a-l.b<=1.3*d){l.b=p.b;l.s=Math.max(l.s,p.s)}else mg.push({...p})}
- let startX=0,edgeL=st.xL,edgeR=st.xR,inner=mg.filter(p=>p.s>.7);const nearL=inner.filter(p=>p.a<edgeL+2.2*d);if(nearL.length){edgeL=nearL[nearL.length-1].b;inner=inner.filter(p=>p.a>edgeL)}const nearR=inner.filter(p=>p.b>edgeR-3.2*d);if(nearR.length){edgeR=nearR[0].a;inner=inner.filter(p=>p.b<edgeR)}
+ let startX=0,edgeL=st.xL,edgeR=st.xR,inner=mg.filter(p=>p.s>.7);const nearL=inner.filter(p=>p.a<edgeL+2.2*d);if(nearL.length){edgeL=nearL[nearL.length-1].b;inner=inner.filter(p=>p.a>edgeL)}const cand=inner.slice();const nearR=inner.filter(p=>p.b>edgeR-3.2*d);if(nearR.length){edgeR=nearR[0].a;inner=inner.filter(p=>p.b<edgeR)}
  /* a thick line soon after the clef is a repeat sign, not a new bar */
- const avg=(edgeR-edgeL)/Math.max(1,bars);inner=inner.filter(p=>{if(p.a-edgeL<Math.min(11*d,avg*.42)&&inner.length>=bars){startX=p.b+1.2*d;return false}return true});
+ let tail=false;
+ if(!fixed){ const avg=(edgeR-edgeL)/Math.max(1,bars);inner=inner.filter(p=>{if(p.a-edgeL<Math.min(11*d,avg*.42)&&inner.length>=bars){startX=p.b+1.2*d;return false}return true});
  /* a short tail of staff after the closing double bar is not a bar */
- let tail=false;if(inner.length>1){const e=[edgeL,...inner.map(p=>p.x)],w=e.slice(1).map((v,i)=>v-e[i]).sort((p,q)=>p-q)[(e.length-1)>>1],l=inner[inner.length-1];if(edgeR-l.b<.22*w){edgeR=l.a;inner=inner.slice(0,-1);tail=true}}
+ if(inner.length>1){const e=[edgeL,...inner.map(p=>p.x)],w=e.slice(1).map((v,i)=>v-e[i]).sort((p,q)=>p-q)[(e.length-1)>>1],l=inner[inner.length-1];if(edgeR-l.b<.22*w){edgeR=l.a;inner=inner.slice(0,-1);tail=true}}
+ }
  const found=inner.length+1;
- if(inner.length>bars-1){inner=inner.slice().sort((a,b)=>b.s-a.s).slice(0,bars-1).sort((a,b)=>a.x-b.x)}
+ if(fixed){inner=fixed.map(f=>{const x=f*W,q=cand.filter(p=>Math.abs(p.x-x)<2.5*d).sort((p,q)=>Math.abs(p.x-x)-Math.abs(q.x-x))[0];return q||{a:x-1,b:x+1,x,s:1}});tail=true}
+ /* more lines than bars: take the set that divides the staff most evenly (extra ones are repeat signs or stems) */
+ else{const pick=pl=>{const pool=pl.length>11?pl.slice().sort((a,b)=>b.s-a.s).slice(0,11).sort((a,b)=>a.x-b.x):pl,k=bars-1;let best=null,bc=1e9;
+  const tryIt=set=>{const e=[edgeL,...set.map(p=>p.x),edgeR],w=e.slice(1).map((v,i)=>v-e[i]);if(w.length>1)w[0]=Math.max(w[0]*.6,w[0]-4*d);const md=w.slice().sort((a,b)=>a-b)[w.length>>1];let c=0;for(const v of w)c+=Math.log(Math.max(.05,v/md))**2;for(const p of set)c+=.5*(1-Math.min(1,p.s));if(c<bc){bc=c;best=set}};
+  const rec=(i,set)=>{if(set.length===k)return tryIt(set);for(let q=i;q<=pool.length-(k-set.length);q++)rec(q+1,[...set,pool[q]])};rec(0,[]);return{best,bc}};
+  if(inner.length>bars-1){const q=pick(inner);inner=q.best||inner.slice(0,bars-1)}
+  /* one bar twice as wide as the others: a faint bar line was probably missed, so look again less strictly */
+  if(bars>1&&!tail){const now=inner.length===bars-1?pick(inner).bc:9,e=[edgeL,...inner.map(p=>p.x),edgeR],w=e.slice(1).map((v,i)=>v-e[i]),md=w.slice().sort((a,b)=>a-b)[(w.length-1)>>1];
+   if(Math.max(...w)>1.6*md||inner.length<bars-1){const more=cand.slice();for(let x=Math.round(edgeL+2*d);x<edgeR-2*d;x++){if(bs2[x]<.6)continue;let z=x;while(z+1<edgeR&&bs2[z+1]>=.6)z++;let m=x;for(let q=x;q<=z;q++)if(bs2[q]>bs2[m])m=q;let out=0;for(const xx of[m-1,m,m+1]){let u=0,l=0;for(let y=4;y<=20;y++){if(rat(xx,T-y))u++;if(rat(xx,T+64+y))l++}out=Math.max(out,u/17,l/17)}
+     if(out<.5&&!more.some(p=>Math.abs(p.x-m)<1.5*d))more.push({a:m-1,b:m+1,x:m,s:bs2[m]-.3});x=z}
+    more.sort((p,q)=>p.x-q.x);const q=pick(more);if(q.best&&q.bc<now-.3)inner=q.best}}}
+ if(!startX&&(fixed||found>bars)){const w0=(inner[0]?inner[0].a:edgeR)-edgeL;for(const p of cand)if(!inner.includes(p)&&p.a>edgeL&&p.a-edgeL<Math.min(11*d,w0*.42))startX=p.b+1.2*d}
  let segs=[];{let a=edgeL;for(const p of inner){segs.push([a,p.a]);a=p.b}segs.push([a,edgeR])}
  while(segs.length<bars&&!tail){let wi=0;segs.forEach((s,i)=>{if(s[1]-s[0]>segs[wi][1]-segs[wi][0])wi=i});const[a,b]=segs[wi],m=(a+b)/2;segs.splice(wi,1,[a,m],[m,b])}
  return omrFinish({st,segs,bars,div,box,cnt,at,rat,T,d,W,found,startX,H,g,raw})}
@@ -924,19 +939,41 @@ function omrFinish(o){const{st,segs,bars,div,box,cnt,at,T,d,W,found,startX}=o;
   disp.push([Math.max(0,xs-u/2)/W,Math.min(W,xs+u*(div-.5))/W])}
  let lost=0;for(const bi of copies){if(!bi){lost++;continue}for(const[k,v]of Object.entries(ev)){const p=k.split('_');if(+p[0]===bi-1)ev[`${bi}_${p[1]}_${p[2]}`]=v}}
  while(disp.length<bars)disp.push([0,1]);
- return{ev,segs:disp.slice(0,bars),d:d/st.sc,heads:n,found,lost,copies}}
+ return{ev,lines:[...segs.map(q=>q[0]/W),segs[segs.length-1][1]/W],segs:disp.slice(0,bars),d:d/st.sc,heads:n,found,lost,copies}}
 async function autoRead(c){SQ.undo=null;const cv=await partCanvas(c);const div=(c.seq&&c.seq.div)||16,n=Math.max(1,Math.round(c.bars));const r=omr(cv,n,div);if(!r)return null;const rep=r.copies.filter(b=>b<n);for(const k of Object.keys(r.ev))if(rep.includes(+k.split('_')[0]))delete r.ev[k];c.seq={div,ev:r.ev,segs:r.segs,rep,rv:LINKV,found:r.found};r.mismatch=[r.found!==n?`小節線から${r.found}小節（設定は${n}小節）`:''].filter(Boolean).join('、');if(r.mismatch)r.mismatch=c.name+'：'+r.mismatch;return r}
 
 /* --- the input screen --- */
+/* read a cut-out again with the given bar lines; bars that keep the same cut keep their notes, triplets and links */
+async function readCut(c,n,inner){const cv=await partCanvas(c),div=(c.seq&&c.seq.div)||16,r=omr(cv,n,div,inner);if(!r)return false;const o=c.seq||{ev:{},rep:[]},ev={},tup={},rep=[],os=o.segs||[],on=Math.round(c.bars);let kept=0;
+ for(let b=0;b<n;b++){const g=r.segs[b],j=os.findIndex((q,k)=>k<on&&g&&Math.abs(q[0]-g[0])<.02&&Math.abs(q[1]-g[1])<.02),has=j>=0&&((o.rep||[]).includes(j)||Object.keys(o.ev).some(k=>+k.split('_')[0]===j));
+  if(has)kept++;const src=has?o.ev:r.ev,from=has?j:b;if((has?o.rep||[]:r.copies).includes(from))rep.push(b);
+  if(has||!rep.includes(b))for(const [k,v] of Object.entries(src)){const p=k.split('_');if(+p[0]===from)ev[`${b}_${p[1]}_${p[2]}`]=v}if(has&&o.tup&&o.tup[j])tup[b]=o.tup[j]}
+ c.bars=n;c.seq={div,ev,segs:r.segs,rep,tup,rv:LINKV,found:n,cut:0};return{kept,n}}
+/* the screen where the bar lines are dragged */
+async function cutEditor(c){toast('準備中…',800);await new Promise(r=>setTimeout(r,30));let cv;try{cv=await partCanvas(c)}catch(e){return}const n0=Math.max(1,Math.round(c.bars));let L=null;try{const o=omr(cv,n0,16);if(o)L=o.lines}catch(e){}
+ if(!L||L.length<2)L=[0,1];const a0=L[0],z0=L[L.length-1];let ln=L.slice(1,-1);while(ln.length<n0-1){const e=[a0,...ln,z0];let k=0;for(let i=1;i<e.length;i++)if(e[i]-e[i-1]>e[k+1]-e[k])k=i-1;ln.splice(k,0,(e[k]+e[k+1])/2)}
+ const el=document.createElement('div');el.className='sheet';el.innerHTML=`<div class=sbox><div class=stitle>${esc(c.name)} の小節の区切り</div><p class=mut>オレンジの線を、写真の小節線に合わせてください。小節数が違うときは − ＋ で変えます。</p><div class=cutbox><canvas></canvas></div><div class=srow style="align-items:center"><button data-c=m>−</button><b data-c=n style="flex:1;text-align:center"></b><button data-c=p>＋</button></div><button class=pri data-c=ok>この区切りで読み直す</button><button data-c=x>やめる</button></div>`;
+ document.body.append(el);const box=el.querySelector('.cutbox'),k=el.querySelector('canvas'),bw=box.clientWidth;k.width=bw*2;k.height=Math.round(Math.min(bw*2*cv.height/cv.width*1.7,360));k.getContext('2d').drawImage(cv,0,0,k.width,k.height);
+ const draw=()=>{box.querySelectorAll('.cutln,.cutno').forEach(e=>e.remove());ln.sort((a,b)=>a-b);const e=[a0,...ln,z0];ln.forEach((x,i)=>{const d=document.createElement('div');d.className='cutln';d.style.left=x*100+'%';d.dataset.i=i;box.append(d)});for(let i=1;i<e.length;i++){const s=document.createElement('span');s.className='cutno';s.textContent=i;s.style.left=(e[i]+e[i-1])*50+'%';box.append(s)}el.querySelector('[data-c=n]').textContent=`${ln.length+1}小節`};draw();
+ let drag=null;box.addEventListener('pointerdown',ev=>{const r=box.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width;let bi=-1,bd=.08;ln.forEach((v,i)=>{if(Math.abs(v-x)<bd){bd=Math.abs(v-x);bi=i}});if(bi<0)return;drag={i:bi,off:ln[bi]-x};box.setPointerCapture(ev.pointerId);ev.preventDefault()});
+ box.addEventListener('pointermove',ev=>{if(!drag)return;const r=box.getBoundingClientRect(),e=[a0,...ln,z0],x=(ev.clientX-r.left)/r.width+drag.off;ln[drag.i]=Math.max(e[drag.i]+.02,Math.min(e[drag.i+2]-.02,x));const d=box.querySelector(`.cutln[data-i="${drag.i}"]`);if(d)d.style.left=ln[drag.i]*100+'%'});
+ const up=()=>{if(drag){drag=null;draw()}};box.addEventListener('pointerup',up);box.addEventListener('pointercancel',up);
+ el.addEventListener('click',async ev=>{const b=ev.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
+  if(a==='p'&&ln.length<15){const e=[a0,...ln,z0];let q=0;for(let i=1;i<e.length;i++)if(e[i]-e[i-1]>e[q+1]-e[q])q=i-1;ln.push((e[q]+e[q+1])/2);draw()}
+  else if(a==='m'&&ln.length){const e=[a0,...ln,z0];let q=0,m=9;ln.forEach((v,i)=>{const w=e[i+2]-e[i];if(w<m){m=w;q=i}});ln.splice(q,1);draw()}
+  else if(a==='x')el.remove();
+  else if(a==='ok'){el.remove();sqPlayStop();const bars=c.bars,seq=c.seq?JSON.stringify(c.seq):null;let res=false;try{res=await readCut(c,ln.length+1,ln)}catch(e){c.bars=bars;if(seq)c.seq=JSON.parse(seq)}if(!res)return toast('読み取れませんでした',2500);
+   SQ.undo={fn:()=>{c.bars=bars;if(seq)c.seq=JSON.parse(seq);else delete c.seq}};touch();if($('#sqscroll'))sqRedraw();else render();toast(`${res.n}小節で読み直しました${res.kept?`（区切りが同じ${res.kept}小節はそのまま）`:''}`,3000)}})}
 /* songs read before ％ bars were linked: look at the photo once and link them (own notes stay stored when they differ) */
-const LINKV=2;/* raise when finding ％ signs or bars improves: songs are then looked at once more */
+const LINKV=3;/* raise when finding ％ signs or bars improves: songs are then looked at once more */
 async function linkReps(c,cv){if(!hasSeq(c)||c.seq.rv===LINKV)return false;const n=Math.max(1,Math.round(c.bars)),own=b=>JSON.stringify(evOf(c,b).sort((p,q)=>p[0]-q[0]||(p[1]<q[1]?-1:1))),first=!c.seq.rep;let rep=[];
- try{const o=omr(cv||await partCanvas(c),n,c.seq.div);if(o){c.seq.found=o.found;rep=o.copies.filter(b=>b<n&&(own(b)==='[]'||first&&c.seq.segs))}}catch(e){}
+ try{const o=omr(cv||await partCanvas(c),n,c.seq.div);if(o){c.seq.found=o.found;const g=c.seq.segs;c.seq.cut=g&&g.length>=n&&o.segs.some((q,k)=>Math.abs(q[0]-g[k][0])>.05||Math.abs(q[1]-g[k][1])>.05)?1:0;rep=c.seq.cut?[]:o.copies.filter(b=>b<n&&(own(b)==='[]'||first&&c.seq.segs))}}catch(e){}
  if(first)for(const b of rep.slice().reverse())if(b&&own(b)===own(b-1))for(const k of Object.keys(c.seq.ev))if(+k.split('_')[0]===b)delete c.seq.ev[k];
  c.seq.rep=[...new Set([...(c.seq.rep||[]),...rep])];c.seq.rv=LINKV;return true}
 /* bars set for a cut-out but not on the photo: nothing entered there, and fewer bars found */
+const cutOdd=c=>!c.gen&&hasSeq(c)&&!extraBars(c)&&!!(c.seq.cut||c.seq.found>Math.round(c.bars));
 const extraBars=c=>{const n=Math.round(c.bars),f=c.seq&&c.seq.found;if(c.gen||!f||f>=n)return 0;for(let b=f;b<n;b++)if(isRep(c,b)||evOf(c,b).length)return 0;return n-f};
-async function linkAll(){const s=song();let ch=false,any=false;for(const c of s.clips){if(c.gen||!hasSeq(c)||c.seq.rv===LINKV)continue;await new Promise(r=>setTimeout(r,10));if(S.song!==s)return;const k=(c.seq.rep||[]).length;if(await linkReps(c)){ch=true;if(c.seq.rep.length>k||extraBars(c))any=true}}if(ch)touch();if(any&&S.view==='song'&&S.tab==='score'&&!SP.on)render()}
+async function linkAll(){const s=song();let ch=false,any=false;for(const c of s.clips){if(c.gen||!hasSeq(c)||c.seq.rv===LINKV)continue;await new Promise(r=>setTimeout(r,10));if(S.song!==s)return;const k=(c.seq.rep||[]).length;if(await linkReps(c)){ch=true;if(c.seq.rep.length>k||extraBars(c)||cutOdd(c))any=true}}if(ch)touch();if(any&&S.view==='song'&&S.tab==='score'&&!SP.on)render()}
 /* --- the input screen: one cut-out (mode 'clip') or the whole song in playing order (mode 'song') --- */
 const SQ={bar:0,clip:null,mode:'clip',cw:26,rh:26,copy:null,playing:false,raf:0,cvs:new Map(),refs:[]};
 const evOf=(c,bi)=>Object.entries((c.seq&&c.seq.ev)||{}).filter(([k])=>+k.split('_')[0]===bi).map(([k,v])=>{const [,st,ins]=k.split('_');return[+st,ins,v]});
@@ -982,7 +1019,7 @@ function sqLink(i,on){const r=SQ.refs[i],c=r.c;sqSnap(c);if(!c.seq)c.seq={div:16
  c.seq.rep=rep;touch();SQ.bar=i;sqRedraw()}
 function barW(i){return refEvents(SQ.refs,i).div*SQ.cw}
 const barHead=r=>esc(r.label);
-const barBtns=(r,i)=>`${r.c?`<button data-act=sqSame data-b=${i} class="${r.rep?'on':''}" ${!i&&SQ.mode!=='clip'||!r.bi&&SQ.mode==='clip'?'disabled':''}>前小節と同じ</button>`:r.gc?`<button data-act=sqGen data-b=${i} class="${r.gk===1?'on':''}" ${i?'':'disabled'}>前小節と同じ</button>`:''}${r.rest?'':`<button data-act=sqCopy data-b=${i}>コピー</button>`}${r.c?`<button data-act=sqPaste data-b=${i} ${SQ.copy?'':'disabled'}>貼り付け</button>`:''}${r.edit?`<button data-act=sqTup data-b=${i} class="${tupOf(r.c,r.bi).length?'on':''}">3連</button>`:''}`;
+const barBtns=(r,i)=>`${r.c?`<button data-act=sqSame data-b=${i} class="${r.rep?'on':''}" ${!i&&SQ.mode!=='clip'||!r.bi&&SQ.mode==='clip'?'disabled':''}>前小節と同じ</button>`:r.gc?`<button data-act=sqGen data-b=${i} class="${r.gk===1?'on':''}" ${i?'':'disabled'}>前小節と同じ</button>`:''}${r.rest?'':`<button data-act=sqCopy data-b=${i}>コピー</button>`}${r.c?`<button data-act=sqPaste data-b=${i} ${SQ.copy?'':'disabled'}>貼付</button>`:''}${r.edit?`<button data-act=sqTup data-b=${i} class="${tupOf(r.c,r.bi).length?'on':''}">3連</button>`:''}${r.c?`<button data-act=cutOpen data-id=${r.c.id}>区切り</button>`:''}`;
 const barCls=(r,i)=>`sqbar${i===SQ.bar?' sel':''}${r.edit?'':' ro'}`;
 /* canvases stay 1×1 until their bar is near the visible area: phones limit the total canvas memory */
 function drawSeq(){const el=$('#sqscroll');if(!el)return;SQ.refs=barRefs();if(SQ.bar>=SQ.refs.length)SQ.bar=0;
@@ -1076,6 +1113,8 @@ const A={
  seqAll:()=>{SQ.bar=0;S.tab='midi';render()},
  scGo:()=>{SQ.bar=SP.bar;S.tab='midi';S.sqTo=true;render()},
  spPlay:()=>{if(SP.on)spStop();else spStart()},
+ cutOpen:d=>{const c=clipById(d.id);if(c){spStop();sqPlayStop();cutEditor(c)}},
+ cutOk:d=>{const c=clipById(d.id);if(!c||!c.seq)return;c.seq.cut=0;c.seq.found=Math.round(c.bars);touch();render()},
  fixBars:d=>{const c=clipById(d.id);if(!c||!extraBars(c))return;c.bars=c.seq.found;touch();render();toast(`${c.name} を${c.bars}小節にしました`,2000)},
  spTop:()=>{const on=SP.on;spStop();SP.bar=0;SP.row=null;spPlace(0,true);if(on)spStart()},
  spSeek:(d,t,e)=>{const r=t.getBoundingClientRect(),n=+d.n,on=SP.on;spStop();SP.bar=+d.b+Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left)/r.width*n)));spPlace(SP.bar);if(on)spStart()},
@@ -1091,7 +1130,7 @@ const A={
   let r=null;try{r=await autoRead(c)}catch(e){}if(!r)return sheet('読み取れませんでした',[],'<p>五線が見つかりませんでした。切り抜きの枠がドラムの段（五線）をきちんと囲んでいるか確認するか、スキャン補正で写真をまっすぐにしてから試してください。</p>');
   touch();drawSeq();sheet(`${r.heads}個の音符を読み取りました`,[],(r.mismatch?`<p>${esc(r.mismatch)}</p>`:'')+'<p>自動読み取りは下書きです。画像と見比べて、違うところはマスをタップして直してください。<br>音の長さや連符、装飾音は読み取れません。</p>')},
  sqSame:d=>{const i=+d.b,r=SQ.refs[i];if(!r||!r.c)return;sqPlayStop();const on=!r.rep;sqLink(i,on);toast(on?'前の小節と同じにしました':'連動を外しました。この小節だけ直せます',2000)},
- sqCopy:d=>{const i=+d.b,{div,ev,tup}=refEvents(SQ.refs,i);if(!ev.length)return toast('この小節には音符がありません');SQ.copy={div,list:ev,tup:JSON.parse(JSON.stringify(tup))};SQ.bar=i;$$('.sqbar').forEach((e,j)=>e.classList.toggle('sel',j===i));syncDiv();$$('.sqbtns [data-act=sqPaste]').forEach(b=>b.disabled=false);toast('コピーしました。貼りたい小節の「貼り付け」を押してください',2500)},
+ sqCopy:d=>{const i=+d.b,{div,ev,tup}=refEvents(SQ.refs,i);if(!ev.length)return toast('この小節には音符がありません');SQ.copy={div,list:ev,tup:JSON.parse(JSON.stringify(tup))};SQ.bar=i;$$('.sqbar').forEach((e,j)=>e.classList.toggle('sel',j===i));syncDiv();$$('.sqbtns [data-act=sqPaste]').forEach(b=>b.disabled=false);toast('コピーしました。貼りたい小節の「貼付」を押してください',2500)},
  sqPaste:d=>{const i=+d.b,r=SQ.refs[i];if(!r||!r.c||!SQ.copy)return;sqPlayStop();const c=r.c;sqSnap(c);if(!c.seq)c.seq={div:16,ev:{},rep:[]};if(r.rep)c.seq.rep=c.seq.rep.filter(b=>b!==r.bi);
   if(!Object.keys(c.seq.ev).some(k=>+k.split('_')[0]!==r.bi)&&!(c.seq.rep||[]).length)c.seq.div=SQ.copy.div;/* nothing else in this cut-out: take over the grid */
   const off=putBar(c,r.bi,SQ.copy.list,SQ.copy.div,SQ.copy.tup);
