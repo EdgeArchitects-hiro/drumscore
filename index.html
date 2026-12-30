@@ -171,7 +171,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30p';
+const APP_VER='2026-12-30q';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -622,7 +622,7 @@ function tick(ts){if(!P.run)return;const dt=P.last?Math.min(.1,(ts-P.last)/1000)
  if(!P.touching){sc.scrollTop=Math.round(posOf(P.b))}P.set=sc.scrollTop;showInfo();P.raf=requestAnimationFrame(tick)}
 function startPlay(){if(!P.segs.length)return toast('演奏順が空です');layoutPlay();const sc=P.sc;P.b=beatOf(sc.scrollTop);if(P.b>=P.total-.01){P.b=0;sc.scrollTop=Math.round(posOf(0))}P.set=sc.scrollTop;P.last=0;P.run=true;if(S.snd){P.alist=flatEvents(songTimeline(song()).bars,song().beats);auStart(P.alist,Math.max(0,P.b),song().bpm)}$('#play').classList.add('run');$('#plbtn').textContent='❚❚';P.raf=requestAnimationFrame(tick)}
 function stopPlay(silent){P.run=false;auStop();cancelAnimationFrame(P.raf);if(silent)return;const pl=$('#play');if(pl)pl.classList.remove('run');const b=$('#plbtn');if(b)b.textContent='▶'}
-const setH=()=>document.documentElement.style.setProperty('--h',innerHeight+'px');setH();setTimeout(setH,300);
+const setH=()=>{let h=innerHeight;if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){const d=document.createElement('div');d.style.cssText='position:fixed;top:0;left:0;width:1px;height:100vh;visibility:hidden';document.documentElement.append(d);const v=d.offsetHeight;d.remove();if(v>h&&v-h<=70&&v<=Math.max(screen.width,screen.height))h=v}document.documentElement.style.setProperty('--h',h+'px')};setH();setTimeout(setH,300);
 addEventListener('orientationchange',()=>setTimeout(setH,300));
 addEventListener('resize',()=>{setH();if($('#spcur')&&!SP.on)setTimeout(()=>spPlace(SP.bar),200);if(S.view==='play')setTimeout(()=>layoutPlay(true),200);if(S.view==='editor')setTimeout(fit,200);if(S.view==='scan')setTimeout(()=>drawScan(),200)});
 
@@ -943,10 +943,10 @@ const evOf=(c,bi)=>Object.entries((c.seq&&c.seq.ev)||{}).filter(([k])=>+k.split(
 /* each displayed bar: an editable bar of a cut-out, a copy made by a repeat sign, or a silent bar */
 function barRefs(){const s=song();
  if(SQ.mode==='clip'){const c=SQ.clip,n=Math.max(1,Math.round(c.bars));return Array.from({length:n},(_,bi)=>isRep(c,bi)?{c,bi,rep:true,copy:bi?bi-1:null,label:`${bi+1}小節目（前小節と同じ）`}:{c,bi,edit:true,label:`${bi+1}小節目`})}
- const out=[];for(const it of s.order){if(it.t==='l'){out.label=it.text;continue}const c=clipById(it.clip);if(!c)continue;const n=Math.max(1,Math.round(c.bars)),k=c.gen&&SIM[c.gen.k];
+ const out=[];for(const it of s.order){if(it.t==='l'){out.label=it.text;continue}const c=clipById(it.clip);if(!c)continue;const n=Math.max(1,Math.round(c.bars)),k=c.gen&&SIM[c.gen.k],gx={gc:c,gi:it.id,gk:k||0,gn:n};
   for(let bi=0;bi<n;bi++){const no=out.length+1,tag=out.label&&bi===0?`［${out.label}］`:'';
-   if(k){const src=out.length-k;out.push({copy:src>=0?src:null,label:`${no}　${tag}${c.name}（${k===1?'前の小節':k+'小節前'}と同じ）`})}
-   else if(c.gen)out.push({rest:true,label:`${no}　${tag}${c.name}（休み）`});
+   if(k){const src=out.length-k;out.push({...gx,gb:bi,copy:src>=0?src:null,label:`${no}　${tag}${c.name}（${k===1?'前の小節':k+'小節前'}と同じ）`})}
+   else if(c.gen)out.push({...gx,gb:bi,rest:true,label:`${no}　${tag}${c.name}（休み）`});
    else if(isRep(c,bi))out.push({c,bi,rep:true,copy:out.length?out.length-1:null,label:`${no}　${tag}${c.name}・${bi+1}/${n}（前小節と同じ）`});
    else out.push({c,bi,edit:true,label:`${no}　${tag}${c.name}・${bi+1}/${n}`})}
   out.label=null}
@@ -967,7 +967,7 @@ function refEvents(refs,i,depth=0){const r=refs[i],no={div:16,ev:[],tup:[]};if(!
 function vMidi(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。<br>演奏順どおりに全小節が並び、ドラムを読み取り・編集してMIDIにできます。</p></div>`;
  return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqUndo>↩︎ 戻す</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
  <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
- <div class=mut style="padding:6px 12px calc(var(--sb) + 8px);background:var(--bg)">演奏順どおりに全小節を並べています。マスをタップ：音符 → アクセント → ゴースト → 消す。同じ切り抜きは1か所を直すと全部に反映されます。灰色は「前小節と同じ」と休みの小節で、元の小節に合わせて変わります。小節の番号をタップして選ぶと、▶ でそこから再生します。</div>`}
+ <div class=mut style="padding:6px 12px calc(var(--sb) + 8px);background:var(--bg)">マスをタップ：音符 → アクセント → ゴースト → 消す。灰色は「同じ」と休みの小節です。小節の番号をタップして選ぶと、▶ でそこから再生します。</div>`}
 function vSeq(){const song1=SQ.mode==='song',c=song1?null:clipById(S.clipId);
  return `<header><button data-act=sqBack>‹ 戻る</button><h1>${song1?'通しで入力':esc(c.name)+' の入力'}</h1><button class=pri data-act=sqPlay id=sqplay>▶</button></header>
  <div class=sqtool><button data-act=sqUndo>↩︎ 戻す</button><button data-act=sqAuto>${song1?'全部を自動読み取り':'自動読み取り'}</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
@@ -982,7 +982,7 @@ function sqLink(i,on){const r=SQ.refs[i],c=r.c;sqSnap(c);if(!c.seq)c.seq={div:16
  c.seq.rep=rep;touch();SQ.bar=i;sqRedraw()}
 function barW(i){return refEvents(SQ.refs,i).div*SQ.cw}
 const barHead=r=>esc(r.label);
-const barBtns=(r,i)=>`${r.c?`<button data-act=sqSame data-b=${i} class="${r.rep?'on':''}" ${!i&&SQ.mode!=='clip'||!r.bi&&SQ.mode==='clip'?'disabled':''}>前小節と同じ</button>`:''}${r.rest?'':`<button data-act=sqCopy data-b=${i}>コピー</button>`}${r.c?`<button data-act=sqPaste data-b=${i} ${SQ.copy?'':'disabled'}>貼り付け</button>`:''}${r.edit?`<button data-act=sqTup data-b=${i} class="${tupOf(r.c,r.bi).length?'on':''}">3連</button>`:''}`;
+const barBtns=(r,i)=>`${r.c?`<button data-act=sqSame data-b=${i} class="${r.rep?'on':''}" ${!i&&SQ.mode!=='clip'||!r.bi&&SQ.mode==='clip'?'disabled':''}>前小節と同じ</button>`:r.gc?`<button data-act=sqGen data-b=${i} class="${r.gk===1?'on':''}" ${i?'':'disabled'}>前小節と同じ</button>`:''}${r.rest?'':`<button data-act=sqCopy data-b=${i}>コピー</button>`}${r.c?`<button data-act=sqPaste data-b=${i} ${SQ.copy?'':'disabled'}>貼り付け</button>`:''}${r.edit?`<button data-act=sqTup data-b=${i} class="${tupOf(r.c,r.bi).length?'on':''}">3連</button>`:''}`;
 const barCls=(r,i)=>`sqbar${i===SQ.bar?' sel':''}${r.edit?'':' ro'}`;
 /* canvases stay 1×1 until their bar is near the visible area: phones limit the total canvas memory */
 function drawSeq(){const el=$('#sqscroll');if(!el)return;SQ.refs=barRefs();if(SQ.bar>=SQ.refs.length)SQ.bar=0;
@@ -1009,7 +1009,7 @@ function drawImg(i,im){im=im||$(`canvas.sqimg[data-i="${i}"]`);if(!im||im.width<
  if(!r.c){x.fillStyle='#eef0f2';x.fillRect(0,0,im.width,im.height);x.fillStyle='#868e96';x.font='600 24px -apple-system,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(r.rest?'休み':'前と同じ',im.width/2,im.height/2);return}
  const c=r.c,cv=SQ.cvs.get(c.id);x.fillStyle='#fff';x.fillRect(0,0,im.width,im.height);if(!cv)return;
  const n=Math.max(1,Math.round(c.bars)),segs=c.seq&&c.seq.segs&&c.seq.segs.length>=n?c.seq.segs:Array.from({length:n},(_,b)=>[b/n,(b+1)/n]),[a,z]=segs[r.bi];x.drawImage(cv,a*cv.width,0,(z-a)*cv.width,cv.height,0,0,im.width,im.height)}
-function sqTapCanvas(g,e){const i=+g.dataset.i,r=SQ.refs[i];if(r.rep){sheet('「前小節と同じ」の小節です',[{label:'この小節だけ変える',cls:'pri',fn:()=>sqLink(i,false)}],'<p>前の小節を直すと、ここも同じように変わります。ここだけ違う場合は、連動を外して直せます。</p>');return}if(!r.edit){toast(r.rest?'休みの小節です':'「同じ」の記号の小節です。元の小節を直すと、ここも変わります');return}
+function sqTapCanvas(g,e){const i=+g.dataset.i,r=SQ.refs[i];if(r.rep){sheet('「前小節と同じ」の小節です',[{label:'この小節だけ変える',cls:'pri',fn:()=>sqLink(i,false)}],'<p>前の小節を直すと、ここも同じように変わります。ここだけ違う場合は、連動を外して直せます。</p>');return}if(!r.edit){toast(r.rest?'休みの小節です':'「同じ」の記号の小節です。どこと同じにするかは、下の「前小節と同じ」で変えられます',2800);return}
  const rc=g.getBoundingClientRect(),c=r.c,div=c.seq.div,px=(e.clientX-rc.left)/rc.width*div,cl=cellsOf(div,tupOf(c,r.bi)),st=(cl.filter(q=>q[0]<=px+1e-6).pop()||cl[0])[0],k=Math.min(INST.length-1,Math.floor((e.clientY-rc.top)/rc.height*INST.length)),ins=INST[k][0];
  const key=`${r.bi}_${st}_${ins}`,v=c.seq.ev[key],nv=!v?1:v>1.1?.5:v<.9?0:1.3;sqSnap(c);if(nv)c.seq.ev[key]=nv;else delete c.seq.ev[key];touch();
  if(SQ.bar!==i){SQ.bar=i;$$('.sqbar').forEach((e,j)=>e.classList.toggle('sel',j===i));syncDiv()}
@@ -1100,7 +1100,15 @@ const A={
   const add=(g,l,n,nm)=>{for(let b=0;b+l<=B;b++){const on=cur.some(t=>t[0]===b&&t[1]===l&&t[2]===n);items.push({g,label:nm(b+1)+(on?' ✓':''),cls:on?'pri':'',fn:()=>{sqSnap(c);const tup=on?cur.filter(t=>!(t[0]===b&&t[1]===l&&t[2]===n)):[...cur.filter(t=>t[0]+t[1]<=b||t[0]>=b+l),[b,l,n]];putBar(c,r.bi,evOf(c,r.bi),c.seq.div,tup);touch();SQ.bar=i;sqRedraw();toast(on?'元のマスに戻しました':'黄色のところが3連のマスになりました',2500)}})}};
   if(!c.seq)c.seq={div:16,ev:{},rep:[]};if(B>1)add('2拍で3つ（2拍3連）',2,3,b=>`${b}・${b+1}拍`);add('1拍で3つ（3連符）',1,3,b=>`${b}拍目`);add('1拍で6つ（6連符）',1,6,b=>`${b}拍目`);
   sheet('3連にするところ',items,'<p class=mut style="margin:0">選んだ拍のマスが3つ（6つ）に分かれます。✓ をもう一度押すと元に戻ります。</p>')},
- sqUndo:()=>{const u=SQ.undo;if(!u||!SQ.refs.some(r=>r.c===u.c))return toast('戻せる操作がありません');sqPlayStop();SQ.undo=null;if(u.seq)u.c.seq=JSON.parse(u.seq);else u.c.seq={div:16,ev:{},rep:[]};touch();sqRedraw();toast('ひとつ前に戻しました')},
+ /* a bar that comes from a repeat/rest cut-out: change what it repeats, for the whole cut-out or for this bar alone */
+ sqGen:d=>{const i=+d.b,r=SQ.refs[i],s=song();if(!r||!r.gc)return;sqPlayStop();const c=r.gc,uses=s.order.filter(o=>o.clip===c.id).length,items=[],nm=k=>k===1?'前小節':k+'小節前',KS={1:'simile',2:'simile2',4:'simile4'};
+  const snap=()=>{const o=JSON.stringify(s.order),cl=JSON.stringify(s.clips);SQ.undo={fn:()=>{s.order=JSON.parse(o);s.clips=JSON.parse(cl)}}},done=()=>{touch();SQ.bar=i;sqRedraw();toast('変えました',1500)};
+  const add=(g,fn)=>{for(const k of [1,2,4])if(k<=i)items.push({g,label:nm(k)+(r.gk===k?' ✓':''),cls:r.gk===k?'pri':'',fn:()=>{if(r.gk===k)return;snap();fn(KS[k]);done()}})};
+  if(r.gn>1)add('この小節だけ',kind=>{const at=s.order.findIndex(o=>o.id===r.gi),mk=(bars,k,x)=>{const n={...JSON.parse(JSON.stringify(c)),id:uid(),name:c.name+x,bars};n.gen={...n.gen,k};s.clips.push(n);return{id:uid(),t:'c',clip:n.id}},p=[];
+   if(r.gb)p.push(mk(r.gb,c.gen.k,'-前'));p.push(mk(1,kind,'-'+(r.gb+1)));if(r.gn-r.gb-1)p.push(mk(r.gn-r.gb-1,c.gen.k,'-後'));s.order.splice(at,1,...p);if(!s.order.some(o=>o.clip===c.id))s.clips=s.clips.filter(q=>q.id!==c.id)});
+  add(r.gn>1?`${c.name} の${r.gn}小節ぜんぶ${uses>1?`（演奏順の${uses}か所とも）`:''}`:`${c.name}${uses>1?`（演奏順の${uses}か所とも）`:''}`,kind=>{c.gen={...c.gen,k:kind}});
+  sheet('どの小節と同じにしますか',items)},
+ sqUndo:()=>{const u=SQ.undo;if(u&&u.fn){sqPlayStop();SQ.undo=null;u.fn();touch();sqRedraw();return toast('ひとつ前に戻しました')}if(!u||!SQ.refs.some(r=>r.c===u.c))return toast('戻せる操作がありません');sqPlayStop();SQ.undo=null;if(u.seq)u.c.seq=JSON.parse(u.seq);else u.c.seq={div:16,ev:{},rep:[]};touch();sqRedraw();toast('ひとつ前に戻しました')},
  sqClear:()=>{const r=SQ.refs[SQ.bar];if(!r||!r.edit)return toast(r&&r.rep?'「前小節と同じ」の小節です。連動を外すと消せます':'この小節は消せません',2500);const c=r.c;sqSnap(c);for(const k of Object.keys(c.seq.ev))if(+k.split('_')[0]===r.bi)delete c.seq.ev[k];touch();SQ.refs.forEach((_,j)=>drawGrid(j));toast('消しました')},
  plSnd:(d,t)=>{S.snd=!S.snd;t.classList.toggle('on',S.snd);if(S.snd)auCtx();if(P.run){if(S.snd){P.alist=flatEvents(songTimeline(song()).bars,song().beats);auStart(P.alist,Math.max(0,P.b),song().bpm)}else auStop()}toast(S.snd?'ドラムの音を鳴らします（入力した切り抜きのみ）':'音を消しました')},
  edBack:async()=>{await saveNow();S.view='song';S.tab=S.tab==='order'?'order':'pages';E.addPart=false;render()},
