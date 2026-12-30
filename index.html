@@ -172,7 +172,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30r';
+const APP_VER='2026-12-30s';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -796,14 +796,33 @@ function exportMIDI(){const s=song();const{bars,missing}=songTimeline(s);if(!bar
  sheet('ドラムのMIDIができました',[{label:'共有・保存',cls:'pri',fn:()=>shareFile(file,url)}],`<p class=mut>演奏順どおりに、繰り返し記号を展開した ${bars.length}小節・BPM ${s.bpm} のMIDIです（GMドラム配列）。${missing?`<br>入力していない切り抜きが${missing}個あり、その部分は無音です。`:''}</p>`)}
 
 /* --- recognition: staff lines → barlines → note heads → grid --- */
+/* the same cut-out with 40 % more of the page above it: accents are often just outside the crop */
+async function tallCanvas(c){const q=c.parts[0].q,k=.4,up=(a,b)=>[a[0]+(a[0]-b[0])*k,Math.max(0,a[1]+(a[1]-b[1])*k)];try{return await clipCanvas({...c,gen:null,parts:[{...c.parts[0],q:[up(q[0],q[3]),up(q[1],q[2]),q[2],q[3]].map(p=>[Math.max(0,Math.min(1,p[0])),p[1]])}]})}catch(e){return null}}
+/* how a song writes its cymbals above the staff. acc: with ＞ = crash, without = ride · hh: without = hi-hat · pos: always crash */
+const CYM=[['acc','「＞」付き＝クラッシュ、なし＝ライド'],['hh','「＞」付き＝クラッシュ、なし＝ハイハット'],['pos','「＞」は見ない（ぜんぶクラッシュ）']];
+const cymMode=()=>song().cym||'acc';
+/* a lone cymbal without a mark stays a crash; only a pattern (another one within a beat) counts as ride / hi-hat */
+const cymKind=(q,all,div,mode,ev)=>{if(mode==='pos'||q.acc)return 'CY';const near=s=>Math.abs(s-q.s)<=div/4+.01;if(all.some(o=>o!==q&&!o.acc&&o.b===q.b&&near(o.s)))return mode==='hh'?'HH':'RD';
+ /* a single one inside a hi-hat pattern: a hi-hat printed a little high */
+ return Object.keys(ev).filter(k=>{const p=k.split('_');return +p[0]===q.b&&p[2]==='HH'&&near(+p[1])}).length>=2?'HH':'CY'};
+function cymApply(ev,cy,div){const mode=cymMode(),src={...ev};for(const q of cy){const k=`${q.b}_${q.s}_`,to=cymKind(q,cy,div,mode,src);if(!ev[k+'CY'])continue;if(to==='CY'){if(mode!=='pos'&&q.acc)ev[k+'CY']=1.3}else{delete ev[k+'CY'];ev[k+to]=1}}}
+/* change only the cymbals of a cut-out that is already entered */
+async function cymAgain(c){const cv=await partCanvas(c),n=Math.max(1,Math.round(c.bars)),div=c.seq.div,g=c.seq.segs,fix=g&&g.length>=n&&n>1?Array.from({length:n-1},(_,i)=>(g[i][1]+g[i+1][0])/2):undefined,o=omr(cv,n,div,fix,await tallCanvas(c));if(!o)return 0;let ch=0;const mode=cymMode();
+ for(const q of o.cy){if(isRep(c,q.b))continue;const to=cymKind(q,o.cy,div,mode,o.ev);let best=null;for(const [k,v] of Object.entries(c.seq.ev)){const p=k.split('_');if(+p[0]!==q.b||!(p[2]==='CY'||p[2]==='RD'||p[2]==='HH'))continue;const e=Math.abs(+p[1]-q.s);if(e<=.7&&(!best||e<best.e))best={k,v,p,e}}
+  if(!best)continue;const nv=to==='CY'&&q.acc&&mode!=='pos'&&best.v===1?1.3:to!=='CY'&&best.v===1.3?1:best.v,nk=`${q.b}_${best.p[1]}_${to}`;if(nk===best.k&&nv===best.v)continue;delete c.seq.ev[best.k];c.seq.ev[nk]=nv;ch++}
+ return ch}
 async function partCanvas(c){return clipCanvas({...c,gen:null,parts:[c.parts[0]]})}
 /* page curvature: follow the five staff lines from left to right, then straighten so that one space = 16 px */
-function omrStraight(cv){const W=cv.width,H=cv.height,src=cv.getContext('2d').getImageData(0,0,W,H).data,N=W*H;
+/* darkness of a picture, 0–1 */
+function omrDark(cv){const W=cv.width,H=cv.height,src=cv.getContext('2d').getImageData(0,0,W,H).data,N=W*H;
  const lum=new Float32Array(N);for(let i=0;i<N;i++)lum[i]=src[i*4]*.299+src[i*4+1]*.587+src[i*4+2]*.114;
  /* darkness relative to the paper around it (handles shadows on photos) */
  const B=24,bw=Math.ceil(W/B)+1,bh=Math.ceil(H/B)+1,bg=new Float32Array(bw*bh);
  for(let j=0;j<bh;j++)for(let i=0;i<bw;i++){const v=[];for(let y=Math.max(0,(j-1)*B);y<Math.min(H,(j+1)*B);y+=2)for(let x=Math.max(0,(i-1)*B);x<Math.min(W,(i+1)*B);x+=2)v.push(lum[y*W+x]);v.sort((a,b)=>a-b);bg[j*bw+i]=v.length?Math.max(40,v[Math.floor(v.length*.85)]):255}
  const dk=new Float32Array(N);for(let y=0;y<H;y++){const fy=Math.min(bh-1.001,y/B),j=fy|0,ty=fy-j;for(let x=0;x<W;x++){const fx=Math.min(bw-1.001,x/B),i=fx|0,tx=fx-i,p=j*bw+i;const b=(bg[p]*(1-tx)+bg[p+1]*tx)*(1-ty)+(bg[p+bw]*(1-tx)+bg[p+bw+1]*tx)*ty;dk[y*W+x]=Math.max(0,Math.min(1,(1-lum[y*W+x]/b)*1.6))}}
+ return dk}
+/* tall = the same cut-out with more of the page above it (only used to find accents that the crop cuts off) */
+function omrStraight(cv,tall){const W=cv.width,H=cv.height,dk=omrDark(cv);
  const ww=Math.max(5,Math.round(W/170)),nw=Math.floor(W/ww),pr=new Float32Array(nw*H);
  for(let k=0;k<nw;k++)for(let y=0;y<H;y++){let s=0;for(let x=k*ww;x<(k+1)*ww;x++)s+=dk[y*W+x];pr[k*H+y]=s/ww}
  const P=(k,y)=>{if(y<0||y>H-1.001)return 0;const a=y|0,t=y-a;return pr[k*H+a]*(1-t)+pr[k*H+a+1]*t};
@@ -822,11 +841,14 @@ function omrStraight(cv){const W=cv.width,H=cv.height,src=cv.getContext('2d').ge
  const d=G2.reduce((a,b)=>a+b,0)/nw,sc=16/d,OW=Math.round(W*sc),T=112,OH=T+64+112,out=new Float32Array(OW*OH);
  for(let x=0;x<OW;x++){const sx=Math.min(W-1.001,x/sc),kk=Math.max(0,Math.min(nw-1.001,sx/ww-.5)),k=kk|0,t=kk-k,yt=Yc[k]*(1-t)+Yc[Math.min(nw-1,k+1)]*t,g=G2[k]*(1-t)+G2[Math.min(nw-1,k+1)]*t,xi=sx|0,tx=sx-xi;
   for(let y=0;y<OH;y++){const sy=yt+(y-T)/16*g;if(sy<0||sy>H-1.001)continue;const yi=sy|0,ty=sy-yi,p=yi*W+xi;out[y*OW+x]=(dk[p]*(1-tx)+dk[p+1]*tx)*(1-ty)+(dk[p+W]*(1-tx)+dk[p+W+1]*tx)*ty}}
+ let up=out;if(tall){const TW=tall.width,TH=tall.height,tk=omrDark(tall),f=TW/W,dy=TH-H*f;up=new Float32Array(OW*OH);
+  for(let x=0;x<OW;x++){const sx=Math.min(W-1.001,x/sc),kk=Math.max(0,Math.min(nw-1.001,sx/ww-.5)),k=kk|0,t=kk-k,yt=Yc[k]*(1-t)+Yc[Math.min(nw-1,k+1)]*t,g=G2[k]*(1-t)+G2[Math.min(nw-1,k+1)]*t,X=Math.min(TW-1.001,sx*f),xi=X|0,tx=X-xi;
+   for(let y=0;y<T;y++){const sy=(yt+(y-T)/16*g)*f+dy;if(sy<0||sy>TH-1.001)continue;const yi=sy|0,ty=sy-yi,p=yi*TW+xi;up[y*OW+x]=(tk[p]*(1-tx)+tk[p+1]*tx)*(1-ty)+(tk[p+TW]*(1-tx)+tk[p+TW+1]*tx)*ty}}}
  /* where the staff actually starts and ends */
  const good=q.map(v=>v>qs*.45);let a=0,b=nw-1;const run=(i,s)=>{let n=0;for(let j=0;j<5;j++)if(good[i+s*j])n++;return n>=4};while(a<nw-6&&!run(a,1))a++;while(b>5&&!run(b,-1))b--;
- return{im:out,W:OW,H:OH,T,sc,xL:a*ww*sc,xR:Math.min(OW-1,(b+1)*ww*sc),srcW:W,q:qs}}
+ return{im:out,up,W:OW,H:OH,T,sc,xL:a*ww*sc,xR:Math.min(OW-1,(b+1)*ww*sc),srcW:W,q:qs}}
 /* fixed = bar lines placed by hand (fractions of the width, without both ends) */
-function omr(cv,bars,div,fixed){const st=omrStraight(cv);if(!st)return null;const{im,W,H,T}=st,d=16,N=W*H;
+function omr(cv,bars,div,fixed,tall){const st=omrStraight(cv,tall);if(!st)return null;const{im,W,H,T}=st,d=16,N=W*H;
  /* ink threshold from the staff area */
  const hist=new Array(101).fill(0);for(let y=T-40;y<T+104;y++)for(let x=0;x<W;x++)hist[Math.round(im[y*W+x]*100)]++;let tot=0,sum=0;hist.forEach((n,i)=>{tot+=n;sum+=i*n});let sB=0,wB=0,bs=0,th=45;for(let t=0;t<=100;t++){wB+=hist[t];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=t*hist[t];const v=wB*wF*(sB/wB-(sum-sB)/wF)**2;if(v>bs){bs=v;th=t}}th=Math.max(.25,Math.min(.6,th/100));
  const raw=new Uint8Array(N);for(let i=0;i<N;i++)raw[i]=im[i]>th?1:0;const g=raw.slice();
@@ -883,7 +905,10 @@ function omrFinish(o){const{st,segs,bars,div,box,cnt,at,T,d,W,found,startX}=o;
    const up=box(x-.3*d,cy-1*d,x+.3*d,cy-.66*d),dn=box(x-.3*d,cy+.66*d,x+.3*d,cy+1*d);const sc=c-.4*(up+dn);if(sc<.45)continue;
    drums.push({x,h,cy,score:sc})}}
  drums.sort((a,b)=>b.score-a.score);{const k=[];for(const q of drums)if(!k.some(p=>Math.abs(p.x-q.x)<.95*d&&Math.abs(p.h-q.h)<=1))k.push(q);drums=k}
+ /* a stem printed too faintly for the black-and-white picture still shows as a steady darker column in the grey one */
+ const gim=st.im,faint=q=>{let b=0;for(let sx=Math.round(q.x-.95*d);sx<=q.x-.15*d;sx++){let n=0,k=0;for(let y=Math.round(q.cy+.8*d);y<q.cy+3*d;y++){const v=(x)=>gim[y*W+Math.max(0,Math.min(W-1,Math.round(x)))];k++;if(Math.max(v(sx),v(sx+1))-Math.max(v(sx-.45*d),v(sx+.5*d))>.07)n++}b=Math.max(b,n/k)}return b};
  drums=drums.filter(q=>{const u=stroke(q.x,q.cy,-1,.2,.95,[1]),n=stroke(q.x,q.cy,1,.2,.95,[-1]); const rb=box(q.x,q.cy+.62*d,q.x+.55*d,q.cy+1.1*d);/* rests have short slanted tails; real stems are about 3.5 spaces */
+  if(q.h===7&&n<3.05&&rb<.6&&q.score>.8){const F=faint(q);if(F>=.85&&box(q.x-.45*d,q.cy+.62*d,q.x+.5*d,q.cy+1.4*d)<.35)return true}
   return q.h>=6?(n>=3.05&&rb<.6)||(u>=3.2&&n<.9):u>=1.9||n>=3.05});
  /* cymbals: an x just above the staff (four corners inked, clear above and below) */
  const corner=(x,y)=>box(x-.14*d,y-.14*d,x+.14*d,y+.14*d);
@@ -904,6 +929,12 @@ function omrFinish(o){const{st,segs,bars,div,box,cnt,at,T,d,W,found,startX}=o;
  for(const q of heads){const b=beams(q.x,q.cy,/BD|HP/.test(q.ins)?1:-1);q.L=b.l;q.R=b.r;/* a stub printed touching the main beam: thicker beside the stem than further out */if(b.l<1.3&&b.l>=1.1&&b.far>.4&&b.l>b.far*1.17)q.L=1.3;}
  /* a drum head hangs left of the stem it shares with the cymbal above it: use the cymbal's position */
  for(const q of heads)if(/T1|T2|T3|SD|FT/.test(q.ins)){const c=heads.filter(p=>/HH|CY|RD/.test(p.ins)&&p.x-q.x>-.4*d&&p.x-q.x<1.45*d).sort((a,b)=>Math.abs(a.x-q.x-.7*d)-Math.abs(b.x-q.x-.7*d))[0];if(c)q.nx=c.x}for(const q of heads)if(q.nx!=null)q.x=q.nx;
+ /* accent mark (＞) above a cymbal: compare the picture with the shape of the sign */
+ const im=st.up,px=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<W&&y<T+32?im[y*W+x]:0};
+ const chev=(cx,cy,w,h)=>{let on=0,n=0,off=0,k=0,mn=9;for(const s of[-1,1]){let a=0;for(let t=0;t<=8;t++){const x=cx-w/2+w*t/8,y=cy+s*h/2*(1-t/8);a+=Math.max(px(x,y),px(x,y-1),px(x,y+1));n++}on+=a;mn=Math.min(mn,a/9)}
+  for(const [u,v] of[[-.5,0],[-.35,0],[-.2,0],[.45,-.5],[.45,.5],[.25,-.55],[.25,.55],[.8,0],[.8,-.4],[.8,.4],[-.85,0],[-.85,-.5],[-.85,.5],[0,-.85],[-.4,-.95],[.3,-.9]]){off+=px(cx+u*w,cy+v*h);k++}return Math.min(on/n,mn*1.1)-off/k};
+ for(const q of heads)if(q.ins==='CY'){q.acc=0;for(let y=q.cy-4.5*d;y<=q.cy-1.5*d&&!q.acc;y+=1.5)for(let x=q.x-.6*d;x<=q.x+.9*d;x+=2)for(const w of[.95*d,1.25*d])for(const h of[.65*d,.9*d])if(chev(x,y,w,h)>.64)q.acc=1}
+ const cyl=[];
  /* bar by bar: x → step */
  const ow=segs.length>1?segs.slice(1).reduce((a,s)=>a+s[1]-s[0],0)/(segs.length-1):segs[0][1]-segs[0][0];
  const ev={},disp=[],copies=[];let n=0;
@@ -935,16 +966,16 @@ function omrFinish(o){const{st,segs,bars,div,box,cnt,at,T,d,W,found,startX}=o;
    let s=0;for(let k=1;k<div;k++)if(dp[C-1][k]<dp[C-1][s])s=k;const tot=dp[C-1][s]+Math.abs(f-1)*3;if(dp[C-1][s]<INF&&(!win||tot<win.tot)){const st=[];for(let i=C-1;i>=0;i--){st[i]=s;s=pv[i][s]}win={tot,u,st}}}
   /* more notes than steps: fall back to plain rounding */
   const u=win?win.u:u0;cols.forEach((c,i)=>c.s=win?win.st[i]:Math.max(0,Math.min(div-1,Math.round((c.x-xs)/u0))));
-  for(const c of cols)for(const q of c.q){ev[`${bi}_${c.s}_${q.ins}`]=1;n++}
+  for(const c of cols)for(const q of c.q){ev[`${bi}_${c.s}_${q.ins}`]=1;n++;if(q.ins==='CY')cyl.push({b:bi,s:c.s,acc:q.acc})}
   disp.push([Math.max(0,xs-u/2)/W,Math.min(W,xs+u*(div-.5))/W])}
  let lost=0;for(const bi of copies){if(!bi){lost++;continue}for(const[k,v]of Object.entries(ev)){const p=k.split('_');if(+p[0]===bi-1)ev[`${bi}_${p[1]}_${p[2]}`]=v}}
  while(disp.length<bars)disp.push([0,1]);
- return{ev,lines:[...segs.map(q=>q[0]/W),segs[segs.length-1][1]/W],segs:disp.slice(0,bars),d:d/st.sc,heads:n,found,lost,copies}}
-async function autoRead(c){SQ.undo=null;const cv=await partCanvas(c);const div=(c.seq&&c.seq.div)||16,n=Math.max(1,Math.round(c.bars));const r=omr(cv,n,div);if(!r)return null;const rep=r.copies.filter(b=>b<n);for(const k of Object.keys(r.ev))if(rep.includes(+k.split('_')[0]))delete r.ev[k];c.seq={div,ev:r.ev,segs:r.segs,rep,rv:LINKV,found:r.found};r.mismatch=[r.found!==n?`小節線から${r.found}小節（設定は${n}小節）`:''].filter(Boolean).join('、');if(r.mismatch)r.mismatch=c.name+'：'+r.mismatch;return r}
+ return{ev,cy:cyl,lines:[...segs.map(q=>q[0]/W),segs[segs.length-1][1]/W],segs:disp.slice(0,bars),d:d/st.sc,heads:n,found,lost,copies}}
+async function autoRead(c){SQ.undo=null;const cv=await partCanvas(c);const div=(c.seq&&c.seq.div)||16,n=Math.max(1,Math.round(c.bars));const r=omr(cv,n,div,undefined,await tallCanvas(c));if(!r)return null;cymApply(r.ev,r.cy,div);const rep=r.copies.filter(b=>b<n);for(const k of Object.keys(r.ev))if(rep.includes(+k.split('_')[0]))delete r.ev[k];c.seq={div,ev:r.ev,segs:r.segs,rep,rv:LINKV,found:r.found};r.mismatch=[r.found!==n?`小節線から${r.found}小節（設定は${n}小節）`:''].filter(Boolean).join('、');if(r.mismatch)r.mismatch=c.name+'：'+r.mismatch;return r}
 
 /* --- the input screen --- */
 /* read a cut-out again with the given bar lines; bars that keep the same cut keep their notes, triplets and links */
-async function readCut(c,n,inner){const cv=await partCanvas(c),div=(c.seq&&c.seq.div)||16,r=omr(cv,n,div,inner);if(!r)return false;const o=c.seq||{ev:{},rep:[]},ev={},tup={},rep=[],os=o.segs||[],on=Math.round(c.bars);let kept=0;
+async function readCut(c,n,inner){const cv=await partCanvas(c),div=(c.seq&&c.seq.div)||16,r=omr(cv,n,div,inner,await tallCanvas(c));if(!r)return false;cymApply(r.ev,r.cy,div);const o=c.seq||{ev:{},rep:[]},ev={},tup={},rep=[],os=o.segs||[],on=Math.round(c.bars);let kept=0;
  for(let b=0;b<n;b++){const g=r.segs[b],j=os.findIndex((q,k)=>k<on&&g&&Math.abs(q[0]-g[0])<.02&&Math.abs(q[1]-g[1])<.02),has=j>=0&&((o.rep||[]).includes(j)||Object.keys(o.ev).some(k=>+k.split('_')[0]===j));
   if(has)kept++;const src=has?o.ev:r.ev,from=has?j:b;if((has?o.rep||[]:r.copies).includes(from))rep.push(b);
   if(has||!rep.includes(b))for(const [k,v] of Object.entries(src)){const p=k.split('_');if(+p[0]===from)ev[`${b}_${p[1]}_${p[2]}`]=v}if(has&&o.tup&&o.tup[j])tup[b]=o.tup[j]}
@@ -1002,7 +1033,7 @@ function putBar(c,bi,list,from,tup){const div=c.seq.div,B=div/song().beats,cells
  if(!c.seq.tup)c.seq.tup={};if(tup.length)c.seq.tup[bi]=tup;else delete c.seq.tup[bi];return off}
 function refEvents(refs,i,depth=0){const r=refs[i],no={div:16,ev:[],tup:[]};if(!r||depth>200)return no;if(r.edit)return{div:(r.c.seq&&r.c.seq.div)||16,ev:evOf(r.c,r.bi),tup:tupOf(r.c,r.bi)};if(r.copy!=null)return refEvents(refs,r.copy,depth+1);return no}
 function vMidi(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。<br>演奏順どおりに全小節が並び、ドラムを読み取り・編集してMIDIにできます。</p></div>`;
- return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqUndo>↩︎ 戻す</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
+ return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqUndo>↩︎ 戻す</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=cymSet>シンバル</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
  <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
  <div class=mut style="padding:6px 12px calc(var(--sb) + 8px);background:var(--bg)">マスをタップ：音符 → アクセント → ゴースト → 消す。灰色は「同じ」と休みの小節です。小節の番号をタップして選ぶと、▶ でそこから再生します。</div>`}
 function vSeq(){const song1=SQ.mode==='song',c=song1?null:clipById(S.clipId);
@@ -1122,6 +1153,9 @@ const A={
  sqBack:async()=>{sqPlayStop();await saveNow();S.view='song';S.tab=SQ.mode==='song'?'order':'clips';render()},
  sqPlay:()=>{if(SQ.playing)sqPlayStop();else sqPlayStart()},
  sqSel:d=>{SQ.bar=+d.b;$$('.sqbar').forEach((e,i)=>e.classList.toggle('sel',i===SQ.bar));syncDiv()},
+ cymSet:async()=>{sqPlayStop();const s=song(),cur=cymMode(),i=await sheet('この曲のシンバルの書き方',CYM.map(([k,l])=>({label:l+(k===cur?' ✓':''),cls:k===cur?'pri':''})),'<p class=mut>五線の上に線を足した×（クラッシュの高さ）の読み方です。選ぶと、入力済みの音符のうち、この×だけを分け直します。ほかの音符は変わりません。</p>');if(i<0)return;
+  const snap=JSON.stringify(s.clips.map(c=>[c.id,c.seq||null])),old=s.cym;s.cym=CYM[i][0];const cs=s.clips.filter(c=>!c.gen&&hasSeq(c));let n=0,k=0;for(const c of cs){k++;toast(`分け直し中… ${k}/${cs.length}`,1200);await new Promise(r=>setTimeout(r,20));if(S.song!==s)return;try{n+=await cymAgain(c)}catch(e){}}
+  SQ.undo={fn:()=>{s.cym=old;for(const [id,q] of JSON.parse(snap)){const c=clipById(id);if(c&&q)c.seq=q}}};touch();if($('#sqscroll'))sqRedraw();toast(n?`${n}個のシンバルを変えました`:'変わる音符はありませんでした',2500)},
  sqAuto:async()=>{sqPlayStop();
   if(SQ.mode==='song'){const anyIn=song().clips.some(hasSeq);let only=false;if(anyIn){const i=await sheet('全部を自動読み取り',[{label:'まだ入力していない切り抜きだけ',cls:'pri'},{label:'全部読み取り直す（入力済みも置き換え）',cls:'danger'}]);if(i<0)return;only=i===0}
    const r=await readAll(only);touch();await saveNow();drawSeq();mountSeq();
