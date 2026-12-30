@@ -127,7 +127,8 @@ select{font:inherit;font-size:16px;height:44px;border:1px solid var(--line);bord
 .sqimg{display:block;width:100%;height:70px}
 .sqgrid{display:block;width:100%;height:286px;touch-action:manipulation}
 .sqbar.ro .sqhead{background:#e9ecef;color:#868e96}
-.sqbtns{position:sticky;left:0;display:flex;gap:6px;width:max-content;max-width:100%;padding:8px 4px 10px;min-height:58px}.sqbtns button{font-size:13px;padding:0 10px;min-height:40px}.sqbtns button.on{background:var(--sel);color:#fff;border-color:var(--sel)}.sqbtns button:disabled{opacity:.4}
+.sqbtns{position:sticky;left:0;display:flex;gap:6px;width:max-content;max-width:100%;flex-wrap:wrap;padding:8px 4px 10px;min-height:58px}.sqbtns button{font-size:13px;padding:0 10px;min-height:40px}.sqbtns button.on{background:var(--sel);color:#fff;border-color:var(--sel)}.sqbtns button:disabled{opacity:.4}
+.sgrp{font-size:14px;font-weight:700;margin:4px 0 0}.srow{display:flex;gap:8px}.srow button{flex:1;padding:0 4px}
 .sqph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);display:none;pointer-events:none}
 /* play */
 .play{position:fixed;top:0;left:0;right:0;height:var(--h,100vh);background:#fff;z-index:5}
@@ -167,7 +168,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_VER='2026-12-30l';
+const APP_VER='2026-12-30m';
 const DAY=864e5,BACKUP_DAYS=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -197,7 +198,7 @@ function needsBackup(s){if(s.trashed)return false;const now=Date.now();return s.
 
 /* ---------- small UI helpers ---------- */
 function toast(msg,ms=1800){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),ms)}
-function sheet(title,items,body=''){return new Promise(done=>{const el=document.createElement('div');el.className='sheet';el.innerHTML=`<div class=sbox>${title?`<div class=stitle>${esc(title)}</div>`:''}${body}${items.map((it,i)=>`<button data-i=${i} class="${it.cls||''}">${esc(it.label)}</button>`).join('')}<button data-i=-1>閉じる</button></div>`;el.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b&&e.target!==el)return;el.remove();const i=b?+b.dataset.i:-1;if(i>=0&&items[i].fn)items[i].fn();done(i)});document.body.append(el)})}
+function sheet(title,items,body=''){return new Promise(done=>{const el=document.createElement('div');el.className='sheet';el.innerHTML=`<div class=sbox>${title?`<div class=stitle>${esc(title)}</div>`:''}${body}${items.map((it,i)=>`${it.g&&(!i||items[i-1].g!==it.g)?`<div class=sgrp>${esc(it.g)}</div><div class=srow>`:''}<button data-i=${i} class="${it.cls||''}">${esc(it.label)}</button>${it.g&&(!items[i+1]||items[i+1].g!==it.g)?'</div>':''}`).join('')}<button data-i=-1>閉じる</button></div>`;el.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b&&e.target!==el)return;el.remove();const i=b?+b.dataset.i:-1;if(i>=0&&items[i].fn)items[i].fn();done(i)});document.body.append(el)})}
 function ask(title,def='',note=''){return new Promise(done=>{const el=document.createElement('div');el.className='sheet';el.innerHTML=`<div class=sbox><div class=stitle>${esc(title)}</div>${note?`<p class=mut>${esc(note)}</p>`:''}<input type=text id=askin value="${esc(def)}"><button class=pri data-ok>OK</button><button data-no>キャンセル</button></div>`;const fin=v=>{el.remove();done(v)};el.addEventListener('click',e=>{if(e.target.closest('[data-ok]'))fin($('#askin',el).value);else if(e.target.closest('[data-no]')||e.target===el)fin(null)});$('#askin',el).addEventListener('keydown',e=>{if(e.key==='Enter')fin(e.target.value)});document.body.append(el);setTimeout(()=>$('#askin',el).focus(),50)})}
 function confirmD(msg,ok='OK',danger=false){return new Promise(done=>{sheet(msg,[{label:ok,cls:danger?'danger':'pri',fn:()=>done(true)}]).then(i=>{if(i<0)done(false)})})}
 
@@ -258,7 +259,7 @@ function drawGen(x,X,Y,W,H,g,n){const gap=H*.09,y0=Y+H*.34,mid=y0+2*gap,x0=X+W*.
  if(mr){const a=xs+bw*.15,b=xs+bw*.85;x.fillRect(a,mid-gap*.45,b-a,gap*.9);x.fillRect(a,y0+gap,lw*2,gap*2);x.fillRect(b-lw*2,y0+gap,lw*2,gap*2);x.font=font(gap*2);x.fillText(String(n),(a+b)/2,y0-gap*.5)}
  x.restore()}
 /* engraving from the notes entered in the MIDI tab: hands = stems up, feet = stems down. h = staff position (0 top line … 8 bottom line) */
-const NOTE={CY:[-2,1],RD:[0,1],HO:[-1,1],HH:[-1,1],T1:[1,0],T2:[2,0],T3:[4,0],SD:[3,0],FT:[5,0],BD:[7,0],HP:[9,1]},FEET={BD:1,HP:1},EW=480,EH=188;
+const NOTE={CY:[-2,1],RD:[0,1],HO:[-1,1],HH:[-1,1],T1:[1,0],T2:[2,0],T3:[4,0],SD:[3,0],FT:[5,0],BD:[7,0],HP:[9,1]},FEET={BD:1,HP:1},EW=480,EH=196;
 const engClip=(c,on=song().engrave)=>on&&!c.gen&&hasSeq(c)?{...c,eng:1}:c;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 /* one beat of one voice: steps used → [{s (step), fl (flags), dot}] and rests [{s,n,fl,dot}] ; B = steps in the beat */
@@ -275,19 +276,22 @@ function drawRestSign(x,cx,mid,g,fl){x.save();x.lineCap='round';x.lineJoin='roun
   for(let i=0;i<fl;i++){const y=top+i*g,xr=X(y);x.beginPath();x.arc(xr-g*.72,y+g*.06,g*.23,0,7);x.fill();x.lineWidth=g*.13;x.beginPath();x.moveTo(xr-g*.72,y+g*.27);x.quadraticCurveTo(xr-g*.25,y+g*.36,xr,y);x.stroke()}}
  x.restore()}
 function drawEngraved(x,X,Y,W,H,cl){const n=Math.max(1,Math.round(cl.bars)),div=cl.seq.div,beats=song().beats,B=Number.isInteger(div/beats)?div/beats:div/4,nb=Math.round(div/B);
- const g=H/EH*14,y0=Y+Math.round(g*5.4),mid=y0+2*g,lw=Math.max(1.2,g*.14),bw=(W-lw*2)/n,yh=h=>y0+h*g/2,hw=g*(div>24?1:1.18);
+ const g=H/EH*14,y0=Y+Math.round(g*5.95),mid=y0+2*g,lw=Math.max(1.2,g*.14),bw=(W-lw*2)/n,yh=h=>y0+h*g/2,hw=g*(div>24?1:1.18);
  x.save();x.fillStyle='#fff';x.fillRect(X,Y,W,H);x.fillStyle=x.strokeStyle='#000';x.lineWidth=lw;for(let i=0;i<5;i++){x.beginPath();x.moveTo(X,y0+i*g);x.lineTo(X+W,y0+i*g);x.stroke()}
  for(let i=0;i<=n;i++){const bx=X+lw+i*bw;x.lineWidth=lw*1.4;x.beginPath();x.moveTo(bx,y0-lw/2);x.lineTo(bx,y0+4*g+lw/2);x.stroke()}
  for(let bi=0;bi<n;bi++){const pad=g*1.4,sw=(bw-pad-g*.35)/div,px=s=>X+lw+bi*bw+pad+s*sw,ev=evOf(cl,bi);
   if(isRep(cl,bi)){const cx=X+lw+(bi+.5)*bw;x.lineWidth=g*.45;x.beginPath();x.moveTo(cx-g*.85,mid+g);x.lineTo(cx+g*.85,mid-g);x.stroke();x.beginPath();x.arc(cx-g*.95,mid-g*.55,g*.22,0,7);x.fill();x.beginPath();x.arc(cx+g*.95,mid+g*.55,g*.22,0,7);x.fill();continue}
   if(!ev.length){x.fillRect(X+lw+(bi+.5)*bw-g*.6,y0+g,g*1.2,g*.5);continue}
   const quiet=[];
-  for(let k=0;k<nb;k++){const V=[[],[]];for(const[st,ins,v]of ev)if(NOTE[ins]&&st>=k*B&&st<(k+1)*B)V[FEET[ins]?1:0].push([st-k*B,ins,v]);
-   if(!V[0].length&&!V[1].length){quiet.push(k);continue}
-   V.forEach((evs,vi)=>{if(!evs.length)return;const up=!vi,sg=up?-1:1,steps=[...new Set(evs.map(e=>e[0]))].sort((a,b)=>a-b),fig=beatFigure(steps,B);
-    if(up||!V[0].length)for(const r of fig.rests)drawRestSign(x,px(k*B+r.s),mid,g,r.fl);
+  const tups=B===div/beats?tupOf(cl,bi):[];
+  for(let k=0;k<nb;k++){const V=[[],[]],tp=tups.find(q=>q[0]===k),len=tp?tp[1]:1,cnt=tp?tp[2]:0,u=cnt?len*B/cnt:1;for(const[st,ins,v]of ev)if(NOTE[ins]&&st>=k*B-1e-3&&st<(k+len)*B-1e-3)V[FEET[ins]?1:0].push([cnt?Math.round((st-k*B)/u):st-k*B,ins,v]);
+   if(!V[0].length&&!V[1].length){for(let j=0;j<len;j++)quiet.push(k+j);k+=len-1;continue}
+   /* three in the time of two beats = three quarter notes under a bracket */
+   const figOf=st=>len>1?{notes:st.map(s=>({s,fl:0,dot:false})),rests:Array.from({length:cnt},(_,s)=>s).filter(s=>!st.includes(s)).map(s=>({s,fl:0})),tri:true}:beatFigure(st,cnt||B);
+   V.forEach((evs,vi)=>{if(!evs.length)return;const up=!vi,sg=up?-1:1,steps=[...new Set(evs.map(e=>e[0]))].sort((a,b)=>a-b),fig=figOf(steps);
+    if(up||!V[0].length)for(const r of fig.rests)drawRestSign(x,px(k*B+r.s*u),mid,g,r.fl);
     const sx=[];let far=up?99:-99;
-    fig.notes.forEach((q,i)=>{const c=px(k*B+q.s),hs=evs.filter(e=>e[0]===q.s).map(e=>[...NOTE[e[1]],e[1],e[2]]).sort((a,b)=>up?b[0]-a[0]:a[0]-b[0]);const stem=c+(up?1:-1)*(hw/2-lw*.6);sx[i]=stem;let pv=null,ps=false;q.acc=q.op=false;q.near=yh(hs[0][0]);
+    fig.notes.forEach((q,i)=>{const c=px(k*B+q.s*u),hs=evs.filter(e=>e[0]===q.s).map(e=>[...NOTE[e[1]],e[1],e[2]]).sort((a,b)=>up?b[0]-a[0]:a[0]-b[0]);const stem=c+(up?1:-1)*(hw/2-lw*.6);sx[i]=stem;let pv=null,ps=false;q.acc=q.op=false;q.near=yh(hs[0][0]);
      for(const[h,cross,ins,v]of hs){const y=yh(h),shift=pv!==null&&Math.abs(pv-h)<2&&!ps,cx=c+(shift?(up?1:-1)*(hw-lw):0);ps=shift;pv=h;far=up?Math.min(far,h):Math.max(far,h);if(v>1.1)q.acc=true;if(ins==='HO')q.op=true;
       if(h===-2){x.lineWidth=lw;x.beginPath();x.moveTo(cx-hw*.85,y);x.lineTo(cx+hw*.85,y);x.stroke()}
       if(cross){const a=hw*.42,b=g*.42;x.lineWidth=g*.17;x.beginPath();x.moveTo(cx-a,y-b);x.lineTo(cx+a,y+b);x.moveTo(cx-a,y+b);x.lineTo(cx+a,y-b);x.stroke()}
@@ -301,14 +305,15 @@ function drawEngraved(x,X,Y,W,H,cl){const n=Math.max(1,Math.round(cl.bars)),div=
     for(let l=1;l<=mx;l++){const y=up?end+(l-1)*bs:end-(l-1)*bs-bt;const bar=(a,b)=>x.fillRect(Math.min(a,b)-lw*.6,y,Math.abs(b-a)+lw*1.2,bt);
      for(let i=0;i<N.length;i++){if(N[i].fl<l||lone(i))continue;const R=i+1<N.length&&N[i+1].fl>=l,L=i>0&&N[i-1].fl>=l;if(R)bar(sx[i],sx[i+1]);else if(!L){const j=i&&N[i-1].fl?i-1:i+1;bar(sx[i],sx[i]+Math.sign(sx[j]-sx[i])*Math.min(g*.95,Math.abs(sx[j]-sx[i])*.6))}}}
     let ex=end+sg*g*.75;x.lineWidth=g*.14;let any=false;
-    N.forEach((q,i)=>{const c=px(k*B+q.s);let y=ex;if(q.op){x.beginPath();x.arc(c,y,g*.3,0,7);x.stroke();y+=sg*g*.8;any=true}if(q.acc){x.beginPath();x.moveTo(c-g*.45,y-g*.3);x.lineTo(c+g*.45,y);x.lineTo(c-g*.45,y+g*.3);x.stroke();any=true}});
-    if(fig.tri&&(up||!V[0].length||!beatFigure([...new Set(V[0].map(e=>e[0]))].sort((a,b)=>a-b),B).tri)){x.font=`italic 700 ${g*1.25}px Georgia,"Times New Roman",serif`;x.textAlign='center';x.textBaseline='middle';const six=N.length+fig.rests.length>3;x.fillText(six?'6':'3',px((k+.5)*B-B/6*.5),ex+(any?sg*g*.9:sg*g*.05))}
-   })}
+    N.forEach((q,i)=>{const c=px(k*B+q.s*u);let y=ex;if(q.op){x.beginPath();x.arc(c,y,g*.3,0,7);x.stroke();y+=sg*g*.8;any=true}if(q.acc){x.beginPath();x.moveTo(c-g*.45,y-g*.3);x.lineTo(c+g*.45,y);x.lineTo(c-g*.45,y+g*.3);x.stroke();any=true}});
+    if(fig.tri&&(up||!V[0].length||!figOf([...new Set(V[0].map(e=>e[0]))].sort((a,b)=>a-b)).tri)){x.font=`italic 700 ${g*1.25}px Georgia,"Times New Roman",serif`;x.textAlign='center';x.textBaseline='middle';const six=N.length+fig.rests.length>3;const ty=ex+(any?sg*g*.8:sg*g*.05),tx=len>1?px(k*B+(cnt-1)/2*u):px((k+.5)*B-B/6*.5);x.fillText(six?'6':'3',tx,ty);
+     if(len>1){const a=px(k*B)-hw*.5,z=px(k*B+(cnt-1)*u)+hw*.7;x.lineWidth=lw*.8;x.beginPath();x.moveTo(a,ty-sg*g*.45);x.lineTo(a,ty);x.lineTo(tx-g*.7,ty);x.moveTo(tx+g*.7,ty);x.lineTo(z,ty);x.lineTo(z,ty-sg*g*.45);x.stroke()}}
+   });k+=len-1}
   /* silent beats: join 1–2 and 3–4 into a half rest */
   for(let i=0;i<quiet.length;i++){const k=quiet[i];if(nb===4&&k%2===0&&quiet[i+1]===k+1){drawRestSign(x,px((k+.5)*B),mid,g,-1);i++}else drawRestSign(x,px(k*B)+(quiet.length?g*.1:0),mid,g,0)}}
  x.restore()}
 const clipCache=new Map();let queue=Promise.resolve();
-function clipKey(cl){const p=pageById(cl.pageId);return cl.pageId+':'+(p&&p.v)+':'+(song().showExtra?1:0)+':'+JSON.stringify(cl.parts.map(x=>x.q))+JSON.stringify(cl.gen||0)+(cl.eng?JSON.stringify([cl.bars,song().beats,cl.seq.div,cl.seq.ev,cl.seq.rep||0]):'')}
+function clipKey(cl){const p=pageById(cl.pageId);return cl.pageId+':'+(p&&p.v)+':'+(song().showExtra?1:0)+':'+JSON.stringify(cl.parts.map(x=>x.q))+JSON.stringify(cl.gen||0)+(cl.eng?JSON.stringify([cl.bars,song().beats,cl.seq.div,cl.seq.ev,cl.seq.rep||0,cl.seq.tup||0]):'')}
 function clipCanvas(cl){return queue=queue.then(async()=>{const p=pageById(cl.pageId);const s=cl.eng&&visibleParts(cl).length===1?null:await srcOf(p);const[W,H]=clipDims(cl);const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);let y=0;
  for(const pt of visibleParts(cl)){const P=partPx(cl,pt);const[w,h]=partDims(cl,pt);const hh=Math.round(h*W/w);
   if(cl.eng&&pt===cl.parts[0])drawEngraved(x,0,y,W,hh,cl);
@@ -933,14 +938,26 @@ function barRefs(){const s=song();
    else out.push({c,bi,edit:true,label:`${no}　${tag}${c.name}・${bi+1}/${n}`})}
   out.label=null}
  return out}
-function refEvents(refs,i,depth=0){const r=refs[i];if(!r||depth>200)return{div:16,ev:[]};if(r.edit)return{div:(r.c.seq&&r.c.seq.div)||16,ev:evOf(r.c,r.bi)};if(r.copy!=null)return refEvents(refs,r.copy,depth+1);return{div:16,ev:[]}}
+/* seq.tup[bar] = [[first beat, beats, notes], …]: parts of a bar whose cells are 3 (or 6) equal ones instead of the normal grid */
+const tupOf=(c,bi)=>(c.seq&&c.seq.tup&&c.seq.tup[bi])||[];
+function cellsOf(div,tup){const B=div/song().beats,o=[];for(let s=0;s<div;s++)if(!tup.some(([b,l])=>s>=b*B-1e-6&&s<(b+l)*B-1e-6))o.push([s,1]);
+ for(const [b,l,n] of tup)for(let k=0;k<n;k++)o.push([+(b*B+k*l*B/n).toFixed(4),l*B/n,n]);return o.sort((p,q)=>p[0]-q[0])}
+/* replace the notes of one bar; each note goes to the nearest cell. from = grid the list was written in */
+function putBar(c,bi,list,from,tup){const div=c.seq.div,B=div/song().beats,cells=cellsOf(div,tup);let off=false;for(const k of Object.keys(c.seq.ev))if(+k.split('_')[0]===bi)delete c.seq.ev[k];
+ const L=list.map(([st,ins,v])=>[st*div/from,ins,v]),map=new Map();
+ for(const [b,l,n] of tup){const a=b*B,z=(b+l)*B,cs=cells.filter(q=>q[0]>=a-1e-3&&q[0]<z-1e-3),xs=[...new Set(L.map(q=>q[0]).filter(x=>x>=a-1e-3&&x<z-1e-3))].sort((p,q)=>p-q);
+  /* exactly n notes inside: they are the n notes of the tuplet, in order */
+  xs.forEach((x,i)=>map.set(x,xs.length===n?cs[i][0]:cs.reduce((p,q)=>Math.abs(q[0]-x)<Math.abs(p[0]-x)?q:p)[0]))}
+ const free=cells.filter(q=>!q[2]);for(const [x,ins,v] of L){let s=map.get(x);if(s==null){s=(free.length?free:cells).reduce((p,q)=>Math.abs(q[0]-x)<Math.abs(p[0]-x)?q:p)[0];if(Math.abs(s-x)>.01)off=true}const k=`${bi}_${s}_${ins}`;c.seq.ev[k]=Math.max(c.seq.ev[k]||0,v)}
+ if(!c.seq.tup)c.seq.tup={};if(tup.length)c.seq.tup[bi]=tup;else delete c.seq.tup[bi];return off}
+function refEvents(refs,i,depth=0){const r=refs[i],no={div:16,ev:[],tup:[]};if(!r||depth>200)return no;if(r.edit)return{div:(r.c.seq&&r.c.seq.div)||16,ev:evOf(r.c,r.bi),tup:tupOf(r.c,r.bi)};if(r.copy!=null)return refEvents(refs,r.copy,depth+1);return no}
 function vMidi(){const s=song();if(!s.order.some(o=>o.t==='c'))return `<div class=main><p class=empty>先に「演奏順」を作ってください。<br>演奏順どおりに全小節が並び、ドラムを読み取り・編集してMIDIにできます。</p></div>`;
- return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqUndo>↩ 戻す</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
+ return `<div class=sqtool><button class=pri data-act=sqPlay id=sqplay>▶</button><button data-act=sqUndo>↩︎ 戻す</button><button data-act=sqAuto>全部を自動読み取り</button><button data-act=exportMidi>MIDI書き出し</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
  <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
  <div class=mut style="padding:6px 12px calc(var(--sb) + 8px);background:var(--bg)">演奏順どおりに全小節を並べています。マスをタップ：音符 → アクセント → ゴースト → 消す。同じ切り抜きは1か所を直すと全部に反映されます。灰色は「前小節と同じ」と休みの小節で、元の小節に合わせて変わります。小節の番号をタップして選ぶと、▶ でそこから再生します。</div>`}
 function vSeq(){const song1=SQ.mode==='song',c=song1?null:clipById(S.clipId);
  return `<header><button data-act=sqBack>‹ 戻る</button><h1>${song1?'通しで入力':esc(c.name)+' の入力'}</h1><button class=pri data-act=sqPlay id=sqplay>▶</button></header>
- <div class=sqtool><button data-act=sqUndo>↩ 戻す</button><button data-act=sqAuto>${song1?'全部を自動読み取り':'自動読み取り'}</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
+ <div class=sqtool><button data-act=sqUndo>↩︎ 戻す</button><button data-act=sqAuto>${song1?'全部を自動読み取り':'自動読み取り'}</button><select id=sqdiv title="細かさ">${DIVS.map(([v,l])=>`<option value=${v}>${l}</option>`).join('')}</select><button data-act=sqClear class=danger>小節クリア</button></div>
  <div class=sqwrap><div class=sqlab><div class=sqimgsp></div>${INST.map(([k,l])=>`<div class=sqlb>${l}</div>`).join('')}</div><div class=sqscroll id=sqscroll></div></div>
  <div class=mut style="padding:6px 12px calc(var(--sb) + 8px)">${song1?'演奏順に全小節を並べています。同じ切り抜きが何度も出てくる場合、1か所を直すと全部に反映されます。灰色の小節は「同じ」の記号と休みで、元の小節に合わせて自動で変わります。':'マスをタップ：音符 → アクセント → ゴースト → 消す。'}小節の番号をタップすると、その小節を選べます。</div>`}
 async function mountSeq(){if(SQ.mode==='clip'){SQ.clip=clipById(S.clipId);if(!SQ.clip.seq)SQ.clip.seq={div:16,ev:{},rep:[]}}SQ.cvs=new Map();drawSeq();
@@ -948,11 +965,11 @@ async function mountSeq(){if(SQ.mode==='clip'){SQ.clip=clipById(S.clipId);if(!SQ
  if(ch)touch();if(any&&$('#sqscroll')){sqPlayStop();sqRedraw()}}
 const sqSnap=c=>{SQ.undo={c,seq:c.seq?JSON.stringify(c.seq):null}};
 function sqLink(i,on){const r=SQ.refs[i],c=r.c;sqSnap(c);if(!c.seq)c.seq={div:16,ev:{}};const rep=(c.seq.rep||[]).filter(b=>b!==r.bi);
- if(on)rep.push(r.bi);else if(!evOf(c,r.bi).length){const{div,ev}=refEvents(SQ.refs,i);for(const [st,ins,v] of ev)c.seq.ev[`${r.bi}_${Math.min(c.seq.div-1,Math.round(st*c.seq.div/div))}_${ins}`]=v}
+ if(on)rep.push(r.bi);else if(!evOf(c,r.bi).length){const{div,ev,tup}=refEvents(SQ.refs,i);putBar(c,r.bi,ev,div,tup)}
  c.seq.rep=rep;touch();SQ.bar=i;sqRedraw()}
 function barW(i){return refEvents(SQ.refs,i).div*SQ.cw}
 const barHead=r=>esc(r.label);
-const barBtns=(r,i)=>`${r.c?`<button data-act=sqSame data-b=${i} class="${r.rep?'on':''}" ${!i&&SQ.mode!=='clip'||!r.bi&&SQ.mode==='clip'?'disabled':''}>前小節と同じ</button>`:''}${r.rest?'':`<button data-act=sqCopy data-b=${i}>コピー</button>`}${r.c?`<button data-act=sqPaste data-b=${i} ${SQ.copy?'':'disabled'}>貼り付け</button>`:''}`;
+const barBtns=(r,i)=>`${r.c?`<button data-act=sqSame data-b=${i} class="${r.rep?'on':''}" ${!i&&SQ.mode!=='clip'||!r.bi&&SQ.mode==='clip'?'disabled':''}>前小節と同じ</button>`:''}${r.rest?'':`<button data-act=sqCopy data-b=${i}>コピー</button>`}${r.c?`<button data-act=sqPaste data-b=${i} ${SQ.copy?'':'disabled'}>貼り付け</button>`:''}${r.edit?`<button data-act=sqTup data-b=${i} class="${tupOf(r.c,r.bi).length?'on':''}">3連</button>`:''}`;
 const barCls=(r,i)=>`sqbar${i===SQ.bar?' sel':''}${r.edit?'':' ro'}`;
 /* canvases stay 1×1 until their bar is near the visible area: phones limit the total canvas memory */
 function drawSeq(){const el=$('#sqscroll');if(!el)return;SQ.refs=barRefs();if(SQ.bar>=SQ.refs.length)SQ.bar=0;
@@ -967,11 +984,12 @@ function sqRedraw(){const el=$('#sqscroll');if(!el)return;SQ.refs=barRefs();cons
  bars.forEach((b,i)=>{const r=SQ.refs[i];b.className=barCls(r,i);const w=barW(i)+'px';if(b.style.width!==w)b.style.width=w;const h=b.querySelector('.sqhead'),t=r.label;if(h.textContent!==t)h.textContent=t;const n=b.querySelector('.sqbtns'),q=barBtns(r,i);if(b._q!==q){b._q=q;n.innerHTML=q}
   const [im,g]=$$('canvas',b);if(g.width>1){if(g.width!==barW(i)*2)g.width=1;else{drawGrid(i,g);drawImg(i,im)}}});sqFill();syncDiv()}
 function syncDiv(){const sel=$('#sqdiv'),r=SQ.refs[SQ.bar];if(!sel)return;sel.disabled=!(r&&r.edit);if(r&&r.edit)sel.value=String(r.c.seq?r.c.seq.div:16)}
-function drawGrid(i,g){g=g||$(`canvas.sqgrid[data-i="${i}"]`);if(!g||g.width<2)return;const r=SQ.refs[i],{div,ev}=refEvents(SQ.refs,i),x=g.getContext('2d'),cw=SQ.cw*2,rh=SQ.rh*2,beat=div/song().beats;
+function drawGrid(i,g){g=g||$(`canvas.sqgrid[data-i="${i}"]`);if(!g||g.width<2)return;const r=SQ.refs[i],{div,ev,tup}=refEvents(SQ.refs,i),x=g.getContext('2d'),cw=SQ.cw*2,rh=SQ.rh*2,beat=div/song().beats,cells=cellsOf(div,tup),wd=new Map(cells.map(c=>[c[0],c[1]]));
  x.fillStyle=r.edit?'#fff':'#eef0f2';x.fillRect(0,0,g.width,g.height);
+ for(const [b,l] of tup){x.fillStyle=r.edit?'#fff4d6':'#e6e3da';x.fillRect(b*beat*cw,0,l*beat*cw,g.height)}
  for(let k=0;k<=INST.length;k++){x.fillStyle='#e9ecef';x.fillRect(0,k*rh-1,g.width,2)}
- for(let s=0;s<div;s++){x.fillStyle=s%beat===0?'#adb5bd':'#eef0f2';x.fillRect(s*cw,0,s%beat===0?2:1,g.height)}
- for(const [st,ins,v] of ev){const k=INST.findIndex(t=>t[0]===ins);if(k<0)continue;const cx=st*cw+cw/2,cy=k*rh+rh/2;x.beginPath();
+ for(const [s,,n] of cells){const m=s%beat===0;x.fillStyle=m?'#adb5bd':n?'#d9b75c':'#eef0f2';x.fillRect(s*cw,0,m||n?2:1,g.height)}
+ for(const [st,ins,v] of ev){const k=INST.findIndex(t=>t[0]===ins);if(k<0)continue;const cx=st*cw+Math.min(1,wd.get(st)||1)*cw/2,cy=k*rh+rh/2;x.beginPath();
   if(v<.9){x.arc(cx,cy,cw*.2,0,7);x.lineWidth=4;x.strokeStyle=r.edit?'#868e96':'#adb5bd';x.stroke()}else{x.arc(cx,cy,v>1.1?cw*.36:cw*.27,0,7);x.fillStyle=!r.edit?'#9aa0a6':v>1.1?'#d9480f':'#1b1f24';x.fill()}}}
 function drawImgs(c){SQ.refs.forEach((r,i)=>{if(r.c===c)drawImg(i)})}
 function drawImg(i,im){im=im||$(`canvas.sqimg[data-i="${i}"]`);if(!im||im.width<2)return;const r=SQ.refs[i],x=im.getContext('2d');
@@ -979,11 +997,11 @@ function drawImg(i,im){im=im||$(`canvas.sqimg[data-i="${i}"]`);if(!im||im.width<
  const c=r.c,cv=SQ.cvs.get(c.id);x.fillStyle='#fff';x.fillRect(0,0,im.width,im.height);if(!cv)return;
  const n=Math.max(1,Math.round(c.bars)),segs=c.seq&&c.seq.segs&&c.seq.segs.length===n?c.seq.segs:Array.from({length:n},(_,b)=>[b/n,(b+1)/n]),[a,z]=segs[r.bi];x.drawImage(cv,a*cv.width,0,(z-a)*cv.width,cv.height,0,0,im.width,im.height)}
 function sqTapCanvas(g,e){const i=+g.dataset.i,r=SQ.refs[i];if(r.rep){sheet('「前小節と同じ」の小節です',[{label:'この小節だけ変える',cls:'pri',fn:()=>sqLink(i,false)}],'<p>前の小節を直すと、ここも同じように変わります。ここだけ違う場合は、連動を外して直せます。</p>');return}if(!r.edit){toast(r.rest?'休みの小節です':'「同じ」の記号の小節です。元の小節を直すと、ここも変わります');return}
- const rc=g.getBoundingClientRect(),c=r.c,div=c.seq.div,st=Math.min(div-1,Math.floor((e.clientX-rc.left)/rc.width*div)),k=Math.min(INST.length-1,Math.floor((e.clientY-rc.top)/rc.height*INST.length)),ins=INST[k][0];
+ const rc=g.getBoundingClientRect(),c=r.c,div=c.seq.div,px=(e.clientX-rc.left)/rc.width*div,cl=cellsOf(div,tupOf(c,r.bi)),st=(cl.filter(q=>q[0]<=px+1e-6).pop()||cl[0])[0],k=Math.min(INST.length-1,Math.floor((e.clientY-rc.top)/rc.height*INST.length)),ins=INST[k][0];
  const key=`${r.bi}_${st}_${ins}`,v=c.seq.ev[key],nv=!v?1:v>1.1?.5:v<.9?0:1.3;sqSnap(c);if(nv)c.seq.ev[key]=nv;else delete c.seq.ev[key];touch();
  if(SQ.bar!==i){SQ.bar=i;$$('.sqbar').forEach((e,j)=>e.classList.toggle('sel',j===i));syncDiv()}
  SQ.refs.forEach((_,j)=>drawGrid(j));if(nv){auCtx();hit(ins,AU.ctx.currentTime+.01,nv)}}
-function sqConvert(c,nd){const od=c.seq.div,ev={};for(const [key,v] of Object.entries(c.seq.ev)){const [b,s,k]=key.split('_');const ns=Math.min(nd-1,Math.round(+s*nd/od));ev[`${b}_${ns}_${k}`]=Math.max(ev[`${b}_${ns}_${k}`]||0,v)}c.seq.div=nd;c.seq.ev=ev}
+function sqConvert(c,nd){const od=c.seq.div;if(c.seq.tup&&Object.keys(c.seq.tup).length){const n=Math.max(1,Math.round(c.bars)),L=Array.from({length:n},(_,b)=>evOf(c,b));c.seq.div=nd;L.forEach((l,b)=>putBar(c,b,l,od,tupOf(c,b)));return}const ev={};for(const [key,v] of Object.entries(c.seq.ev)){const [b,s,k]=key.split('_');const ns=Math.min(nd-1,Math.round(+s*nd/od));ev[`${b}_${ns}_${k}`]=Math.max(ev[`${b}_${ns}_${k}`]||0,v)}c.seq.div=nd;c.seq.ev=ev}
 function sqPlayStop(){SQ.playing=false;auStop();cancelAnimationFrame(SQ.raf);const b=$('#sqplay');if(b)b.textContent='▶';const ph=$('#sqph');if(ph)ph.style.display='none'}
 function sqPlayStart(){const s=song(),refs=SQ.refs,bars=refs.map((_,i)=>{const{div,ev}=refEvents(refs,i);return{ev:ev.map(([st,ins,v])=>[st/div,ins,v])}});
  const from=SQ.mode==='clip'?0:SQ.bar,total=refs.length*s.beats;auStart(flatEvents(bars,s.beats),from*s.beats,s.bpm,SQ.mode==='clip'?total:0);SQ.playing=true;$('#sqplay').textContent='■';
@@ -1059,11 +1077,15 @@ const A={
   let r=null;try{r=await autoRead(c)}catch(e){}if(!r)return sheet('読み取れませんでした',[],'<p>五線が見つかりませんでした。切り抜きの枠がドラムの段（五線）をきちんと囲んでいるか確認するか、スキャン補正で写真をまっすぐにしてから試してください。</p>');
   touch();drawSeq();sheet(`${r.heads}個の音符を読み取りました`,[],(r.mismatch?`<p>${esc(r.mismatch)}</p>`:'')+'<p>自動読み取りは下書きです。画像と見比べて、違うところはマスをタップして直してください。<br>音の長さや連符、装飾音は読み取れません。</p>')},
  sqSame:d=>{const i=+d.b,r=SQ.refs[i];if(!r||!r.c)return;sqPlayStop();const on=!r.rep;sqLink(i,on);toast(on?'前の小節と同じにしました':'連動を外しました。この小節だけ直せます',2000)},
- sqCopy:d=>{const i=+d.b,{div,ev}=refEvents(SQ.refs,i);if(!ev.length)return toast('この小節には音符がありません');SQ.copy={div,list:ev};SQ.bar=i;$$('.sqbar').forEach((e,j)=>e.classList.toggle('sel',j===i));syncDiv();$$('.sqbtns [data-act=sqPaste]').forEach(b=>b.disabled=false);toast('コピーしました。貼りたい小節の「貼り付け」を押してください',2500)},
+ sqCopy:d=>{const i=+d.b,{div,ev,tup}=refEvents(SQ.refs,i);if(!ev.length)return toast('この小節には音符がありません');SQ.copy={div,list:ev,tup:JSON.parse(JSON.stringify(tup))};SQ.bar=i;$$('.sqbar').forEach((e,j)=>e.classList.toggle('sel',j===i));syncDiv();$$('.sqbtns [data-act=sqPaste]').forEach(b=>b.disabled=false);toast('コピーしました。貼りたい小節の「貼り付け」を押してください',2500)},
  sqPaste:d=>{const i=+d.b,r=SQ.refs[i];if(!r||!r.c||!SQ.copy)return;sqPlayStop();const c=r.c;sqSnap(c);if(!c.seq)c.seq={div:16,ev:{},rep:[]};if(r.rep)c.seq.rep=c.seq.rep.filter(b=>b!==r.bi);
   if(!Object.keys(c.seq.ev).some(k=>+k.split('_')[0]!==r.bi)&&!(c.seq.rep||[]).length)c.seq.div=SQ.copy.div;/* nothing else in this cut-out: take over the grid */
-  for(const k of Object.keys(c.seq.ev))if(+k.split('_')[0]===r.bi)delete c.seq.ev[k];let off=false;for(const [st,ins,v] of SQ.copy.list){const x=st*c.seq.div/SQ.copy.div,ns=Math.min(c.seq.div-1,Math.round(x));if(Math.abs(x-ns)>.01)off=true;c.seq.ev[`${r.bi}_${ns}_${ins}`]=v}
+  const off=putBar(c,r.bi,SQ.copy.list,SQ.copy.div,SQ.copy.tup);
   touch();SQ.bar=i;sqRedraw();toast(off?'貼り付けました。マスの細かさが違うので、一部の音符は近いマスに置きました':'貼り付けました',off?3500:1500)},
+ sqTup:d=>{const i=+d.b,r=SQ.refs[i];if(!r||!r.edit)return;sqPlayStop();const c=r.c,B=song().beats,cur=tupOf(c,r.bi),items=[];
+  const add=(g,l,n,nm)=>{for(let b=0;b+l<=B;b++){const on=cur.some(t=>t[0]===b&&t[1]===l&&t[2]===n);items.push({g,label:nm(b+1)+(on?' ✓':''),cls:on?'pri':'',fn:()=>{sqSnap(c);const tup=on?cur.filter(t=>!(t[0]===b&&t[1]===l&&t[2]===n)):[...cur.filter(t=>t[0]+t[1]<=b||t[0]>=b+l),[b,l,n]];putBar(c,r.bi,evOf(c,r.bi),c.seq.div,tup);touch();SQ.bar=i;sqRedraw();toast(on?'元のマスに戻しました':'黄色のところが3連のマスになりました',2500)}})}};
+  if(!c.seq)c.seq={div:16,ev:{},rep:[]};if(B>1)add('2拍で3つ（2拍3連）',2,3,b=>`${b}・${b+1}拍`);add('1拍で3つ（3連符）',1,3,b=>`${b}拍目`);add('1拍で6つ（6連符）',1,6,b=>`${b}拍目`);
+  sheet('3連にするところ',items,'<p class=mut style="margin:0">選んだ拍のマスが3つ（6つ）に分かれます。✓ をもう一度押すと元に戻ります。</p>')},
  sqUndo:()=>{const u=SQ.undo;if(!u||!SQ.refs.some(r=>r.c===u.c))return toast('戻せる操作がありません');sqPlayStop();SQ.undo=null;if(u.seq)u.c.seq=JSON.parse(u.seq);else u.c.seq={div:16,ev:{},rep:[]};touch();sqRedraw();toast('ひとつ前に戻しました')},
  sqClear:()=>{const r=SQ.refs[SQ.bar];if(!r||!r.edit)return toast(r&&r.rep?'「前小節と同じ」の小節です。連動を外すと消せます':'この小節は消せません',2500);const c=r.c;sqSnap(c);for(const k of Object.keys(c.seq.ev))if(+k.split('_')[0]===r.bi)delete c.seq.ev[k];touch();SQ.refs.forEach((_,j)=>drawGrid(j));toast('消しました')},
  plSnd:(d,t)=>{S.snd=!S.snd;t.classList.toggle('on',S.snd);if(S.snd)auCtx();if(P.run){if(S.snd){P.alist=flatEvents(songTimeline(song()).bars,song().beats);auStart(P.alist,Math.max(0,P.b),song().bpm)}else auStop()}toast(S.snd?'ドラムの音を鳴らします（入力した切り抜きのみ）':'音を消しました')},
